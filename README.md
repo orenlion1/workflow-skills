@@ -68,7 +68,7 @@ publication or release. [VERSIONING.md](VERSIONING.md) owns this repository's re
 
 ## Consumer fleet
 
-The private [fleet inventory](fleet.json) registers eleven GitHub consumers and their
+The [fleet inventory](fleet.json) registers eleven GitHub consumers and their
 repository-owned checks. Keep this configuration here; the public Skill Sync updater remains
 generic. Use its `fleet check`, `fleet plan` and `fleet apply` commands with this inventory
 and an explicit workspace. Changes to shared behavior are made here once, released, then
