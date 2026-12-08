@@ -747,6 +747,18 @@ class ProfileStoreTests(unittest.TestCase):
         self.assertFalse(self.store.exists())
         self.assertIn('does not exist', self.fails('remove-env'))
 
+    def test_store_outside_repository_root_is_refused(self):
+        outside = self.root.parent / 'outside.env'
+        outside.write_text('UNRELATED_TOKEN="keep me"\n', encoding='utf-8')
+        (self.root / 'nested').mkdir()
+        (self.root / 'escape').symlink_to(self.root.parent, target_is_directory=True)
+        for env in (str(outside), '../outside.env', 'nested/../../outside.env',
+                    'escape/outside.env', '.', 'nested/..'):
+            with self.subTest(env=env):
+                self.assertIn('inside the repository root',
+                              self.fails('--env', env, 'remove-env', '--force'))
+        self.assertEqual(outside.read_text(encoding='utf-8'), 'UNRELATED_TOKEN="keep me"\n')
+
     def test_tracked_or_symlinked_store_is_refused(self):
         self.ignore_and_init()
         self.ok('set', '--profile', 'example', '--field', 'REPO=example-service')
