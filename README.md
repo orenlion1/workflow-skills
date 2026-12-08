@@ -14,7 +14,7 @@ through [Skill Sync](https://github.com/orenlion1/skill-sync).
 
 ## Install and update
 
-Use a released Skill Sync installation with access to this private repository:
+Use a released Skill Sync installation:
 
 ```text
 Use skill-sync to adopt open-edit-close-execute, profile-manager, publish-it, release-it,
