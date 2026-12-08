@@ -65,3 +65,11 @@ a package dependency. Model-backed behavioral evals are opt-in and are not run b
 Root policies route requests to the owning skill. Skills own reusable behavior; receiving
 repositories own configuration and authorization. Installing a skill activates no investigation,
 publication or release. [VERSIONING.md](VERSIONING.md) owns this repository's release contract.
+
+## Consumer fleet
+
+The private [fleet inventory](fleet.json) registers eleven GitHub consumers and their
+repository-owned checks. Keep this configuration here; the public Skill Sync updater remains
+generic. Use its `fleet check`, `fleet plan` and `fleet apply` commands with this inventory
+and an explicit workspace. Changes to shared behavior are made here once, released, then
+updated through each receiving repository's review gates.
