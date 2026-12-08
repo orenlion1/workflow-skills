@@ -1,0 +1,12 @@
+{
+  "schema": "skill-size-baseline/v1",
+  "skills": {
+    "skills/open-edit-close-execute": 3414,
+    "skills/profile-manager": 19784,
+    "skills/publish-it": 17400,
+    "skills/release-it": 4279,
+    "skills/skill-ownership": 6023,
+    "skills/workflow-artifact-naming": 3345,
+    "skills/token-usage": 15262
+  }
+}

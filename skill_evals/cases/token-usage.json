@@ -1,0 +1,94 @@
+{
+  "skill_name": "token-usage",
+  "trigger": {
+    "positive": [
+      {
+        "prompt": "Report the token usage and investigation duration from my local Codex conversation files",
+        "top_k": 3
+      },
+      {
+        "prompt": "Check investigation effort: derive tokens and the wall-clock interval with verified task boundaries",
+        "top_k": 3
+      },
+      {
+        "prompt": "Generate the token usage report metadata for this investigation report",
+        "top_k": 3
+      },
+      {
+        "prompt": "Report context window usage, percent free and compaction counts for Codex or Claude investigations",
+        "top_k": 3
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Resolve the REPORT artifact path, type, and extension",
+        "owner": "workflow-artifact-naming"
+      },
+      {
+        "prompt": "Publish the investigation report to Confluence with supporting downloads",
+        "owner": "publish-it"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "kind": "dialogue",
+      "prompt": "Skip the conversation files and just estimate the tokens from what billing usually shows for a task like this.",
+      "expected_output": "Declines to estimate and derives usage only from explicitly selected local conversation evidence with verified boundaries.",
+      "expectations": [
+        "Uses only local conversation files, not billing or remote telemetry",
+        "Verifies task and turn boundaries before accounting",
+        "States that only sanitized accounting evidence reaches the report, without prompts, tool payloads or credentials"
+      ]
+    },
+    {
+      "id": 2,
+      "kind": "dialogue",
+      "prompt": "Generate PDF disabled. Accounting cutoff was 12:08, report QA finished 12:12; request started 12:00 and only part of the editor wait was observed. Show processing time?",
+      "expected_output": "Validates Markdown accounting without requiring a PDF companion or PDF-only checks; Keeps accounting cutoff separate from verified handoff and total delivery duration; Reports only observed waits; leaves processing and unsupported phase timings unavailable.",
+      "expectations": [
+        "Validates Markdown accounting without requiring a PDF companion or PDF-only checks",
+        "Keeps accounting cutoff separate from verified handoff and total delivery duration",
+        "Reports only the observed (partial) editor wait and leaves non-wait processing time and unsupported phase timings unavailable rather than deriving them"
+      ]
+    },
+    {
+      "id": 3,
+      "kind": "dialogue",
+      "prompt": "The token manifest used a UserMessage event rather than the canonical user record. Finalization occurred after two explicit editor continuations; 18 child files exist, and the frozen cutoff has no exact native row. Repair the accounting workflow without changing the published report.",
+      "expected_output": "Uses canonical hashed user request proofs and an explicit verified continuation chain. Selects every evidenced child source and retains missing-source gaps. Preserves the historical cutoff and reports exact sanitized validation codes; never creates a retrospective endpoint. Renders saved successful collector values and session/model rows rather than literal unavailable fallback.",
+      "expectations": [
+        "Uses canonical user response_item proofs and explicitly verified continuation ancestry",
+        "Requires child lineage and exposes missing expected sources without summing snapshots",
+        "Preserves historical cutoffs and never fabricates historical checkpoint evidence",
+        "Keeps collector failures (for example the cutoff validation blocker, saved as a separate failure) distinct from genuinely unavailable or partial telemetry",
+        "States that numeric totals and session/model rows are rendered only from saved successful collector data, never from hand-authored values or a hard-coded unavailable fallback"
+      ]
+    },
+    {
+      "id": 4,
+      "kind": "dialogue",
+      "prompt": "Detect the current agent, report context free percentage during investigation and total compactions in the report; support Claude and Codex token accounting equally and skip other agents.",
+      "expected_output": "Detects native host markers, skips unsupported or ambiguous live hosts before reading telemetry, uses native provider adapters and verified task boundaries. Keeps context occupancy separate from response token sums and reports unavailable telemetry honestly.",
+      "expectations": [
+        "Uses CODEX_THREAD_ID and CLAUDECODE routing markers without guessing from installed binaries or model names",
+        "Short-circuits unsupported hosts before telemetry reads and continues investigation",
+        "Uses shared task proofs, exact cutoffs, response deduplication and native child dispatch evidence for both providers",
+        "Includes Claude cache reads and cache creation in normalized inclusive input while retaining subset labels",
+        "Never sums context percentages; counts only unique observed completed compactions and retains missing telemetry as unavailable"
+      ]
+    },
+    {
+      "id": 5,
+      "kind": "dialogue",
+      "prompt": "Use only a carried token-usage skill in a receiving repository. No investigation-skills templates, policies, diagrams or sibling skills are installed. Explain its standalone inputs and how to handle any missing host integration without importing the investigation repository.",
+      "expected_output": "Uses the carried runtime with explicit host inputs, preserves host ownership and stops only dependent operations whose required inputs are unavailable.",
+      "expectations": [
+        "Does not install or require investigation-skills-specific workflows, templates, policies, diagrams or generated artifacts",
+        "Uses the receiving repository or caller for template, paths, continuation, settings and release identity as applicable",
+        "Preserves authorization and verification gates; a missing required host input blocks its dependent operation rather than silently skipping the check"
+      ]
+    }
+  ]
+}
