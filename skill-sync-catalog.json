@@ -1,0 +1,40 @@
+{
+  "schema": "skill-sync-catalog/v1",
+  "id": "workflow-skills",
+  "roots": [
+    "open-edit-close-execute",
+    "profile-manager",
+    "publish-it",
+    "release-it",
+    "workflow-artifact-naming",
+    "token-usage"
+  ],
+  "packages": {
+    "open-edit-close-execute": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "profile-manager": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "publish-it": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "release-it": {
+      "dependencies": [],
+      "host_files": [
+        "VERSIONING.md"
+      ]
+    },
+    "workflow-artifact-naming": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "token-usage": {
+      "dependencies": [],
+      "host_files": []
+    }
+  }
+}

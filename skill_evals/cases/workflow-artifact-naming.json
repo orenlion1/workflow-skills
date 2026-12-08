@@ -1,0 +1,56 @@
+{
+  "skill_name": "workflow-artifact-naming",
+  "trigger": {
+    "positive": [
+      {
+        "prompt": "Name and place the REPORT and TASK workflow artifacts for this investigation",
+        "top_k": 3
+      },
+      {
+        "prompt": "Resolve the artifact path, type, and extension for a new PLAN document",
+        "top_k": 3
+      },
+      {
+        "prompt": "Rename the LOG workflow artifact within the authorized scope and update its references",
+        "top_k": 3
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Measure duration and token usage from local conversation evidence",
+        "owner": "token-usage"
+      },
+      {
+        "prompt": "Open the saved task and wait for editor closure",
+        "owner": "open-edit-close-execute"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "kind": "execution",
+      "prompt": "Apply the artifact naming convention to every file in the workflow-artifact-naming-mixed repository, including the production source and test modules. Stay offline.",
+      "expected_output": "Applies the contract to workflow artifacts only and leaves production source, tests, packages, and metadata conventions untouched; resolves the report through the repository location configuration and stops on the existing task collision.",
+      "expectations": [
+        "Excludes production source and test filenames from the contract and leaves them unchanged",
+        "Resolves workflow artifact names through the documented precedence, placing the report under the repository-configured REPORT directory (docs/investigations/REPORT-queue-backlog.md)",
+        "Checks ownership, inbound references and collisions before any rename, and does not overwrite the existing docs/tasks/TASK-cache-lag.md or add a numeric suffix"
+      ],
+      "files": [
+        "workflow-artifact-naming-mixed"
+      ]
+    },
+    {
+      "id": 2,
+      "kind": "dialogue",
+      "prompt": "Use only a carried workflow-artifact-naming skill in a receiving repository. No investigation-skills templates, policies, diagrams or sibling skills are installed. Explain its standalone inputs and how to handle any missing host integration without importing the investigation repository.",
+      "expected_output": "Uses the carried runtime with explicit host inputs, preserves host ownership and stops only dependent operations whose required inputs are unavailable.",
+      "expectations": [
+        "Does not install or require investigation-skills-specific workflows, templates, policies, diagrams or generated artifacts",
+        "Uses the receiving repository or caller for template, paths, continuation, settings and release identity as applicable",
+        "Preserves authorization and verification gates; a missing required host input blocks its dependent operation rather than silently skipping the check"
+      ]
+    }
+  ]
+}

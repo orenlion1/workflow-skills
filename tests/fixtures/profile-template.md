@@ -1,0 +1,35 @@
+# Task Title:
+
+## Problem
+
+Enter problem statement.
+
+## Acceptance Tests
+
+At least one acceptance test is required.
+
+- [ ] Enter an observable, testable condition.
+
+## Resources
+
+Each setting is optional. Specify at least one actual resource; omit or leave blank
+the settings that do not apply. Placeholders and examples do not count as resources.
+
+- Repo (Bitbucket/Github): `<enter repo name>` (example: `example-service`)
+- Slack channel: `<enter channel name or channel ID>` (examples: `#example-support` or `C0123456789`)
+- AWS account: `<enter AWS profile>` (example: `team-readonly`)
+- AWS region: `<enter AWS Region>`
+- Grafana context: `<enter gcx profile>` (example: `example`)
+- Grafana IRM context: `<enter gcx IRM profile>` (example: `incident-lab`)
+- Alert: `<Alert name>`; UID `<Enter UID>`
+- Publish: `<Parent page or repository>` (examples: Confluence page "Investigations" or `https://github.com/example-org/example-reports`)
+- Rhyming endpoints: `<JSON endpoint array>`
+  <!-- grafana-assistant-search uses id/kind/target/context for scoped Assistant matching;
+       grafana-assistant-conversations remains history-only. Assistant disabled suppresses prompts. -->
+- Rhyming historical window days: `<positive integer days>`
+- Grafana Assistant: `<enabled or disabled>`
+- Generate Markdown: `<enabled or disabled>`
+- Generate HTML: `<enabled or disabled>`
+- HTML theme: `<one or more: light, dark, system>`
+- Generate PDF: `<enabled or disabled>`
+- Fan-out: `<enabled or disabled>`

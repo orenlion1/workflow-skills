@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "blocked_fingerprints": [
+    {
+      "length": 32,
+      "sha256": "410ee9f3f3d84844b1dcf5b89fd0239fad0529fd8c77aaef0eb6ada7ac2b408e"
+    }
+  ],
+  "public_url_hosts": [
+    "github.com",
+    "api.github.com",
+    "api.anthropic.com",
+    "docs.github.com",
+    "www.w3.org",
+    "aws.amazon.com",
+    "mermaid.js.org",
+    "graphviz.org",
+    "d1.awsstatic.com",
+    "aws-mcp.us-east-1.api.aws",
+    "aws-mcp.eu-central-1.api.aws",
+    "docs.aws.amazon.com",
+    "grafana.com",
+    "mcp.atlassian.com",
+    "developer.atlassian.com",
+    "atlassian.github.io",
+    "support.atlassian.com",
+    "mcp.slack.com",
+    "docs.slack.dev",
+    "archive.ubuntu.com",
+    "security.ubuntu.com",
+    "gitlab.com",
+    "learn.chatgpt.com",
+    "claude.ai",
+    "platform.claude.com",
+    "agentskills.io"
+  ],
+  "public_urls": [
+    "https://bitbucket.org/example-org/observability-config/src/master/",
+    "https://example-org.grafana.net/a/grafana-irm-app/alert-groups/C01AGEEXAMPLE01",
+    "https://example-org.atlassian.net/wiki/spaces/OPS/pages/123456789/Investigations",
+    "https://code.claude.com/docs/en/statusline#context-window-fields",
+    "https://code.claude.com/docs/en/agent-sdk/cost-tracking",
+    "https://pypi.org/simple"
+  ],
+  "public_email_domains": [
+    "users.noreply.github.com"
+  ],
+  "public_email_addresses": [
+    "git@github.com",
+    "git@ssh.github.com",
+    "noreply@github.com",
+    "support@github.com",
+    "noreply@anthropic.com"
+  ],
+  "approved_binary_sha256": {
+    "diagrams/DIAGRAM-carried-skills-flow-dark.png": [
+      "e4a2cec8329a2aab2fc291f7211146dce3a20beaf168086413459c1ebad310b2"
+    ],
+    "diagrams/DIAGRAM-carried-skills-flow-light.png": [
+      "13101c049012be96c3743d4209ffda38bbb8101d5e497d1d49278d153747c86a"
+    ],
+    "diagrams/DIAGRAM-skill-sync-overview-light.png": [
+      "03bc85549851c280880112f57eb0eda504cedcb297881ff8efd4f33b63383aa0"
+    ],
+    "diagrams/DIAGRAM-skill-sync-overview-dark.png": [
+      "503fcaba5c4d8b901c6b383d2d64a43ab34346047c14a5582dd3f6996c7ee443"
+    ],
+    "diagrams/DIAGRAM-one-update-two-paths-light.png": [
+      "7a54077713ba1ef5df485abc7b1a903f196f336abd49f87939d8250c146e5af5"
+    ],
+    "diagrams/DIAGRAM-one-update-two-paths-dark.png": [
+      "03a4dd5e31177781017892fb5c96684976a68217f0d6fd1d7125584b1f7c3c43"
+    ]
+  }
+}

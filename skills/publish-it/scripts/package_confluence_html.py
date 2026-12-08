@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Package verified HTML with embedded raster figures for Confluence download.
+
+This prepares a local attachment; it does not upload or compose native Confluence media.
+"""
+import argparse
+import base64
+import hashlib
+from html import escape
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from urllib.parse import unquote, urlsplit
+
+
+RENDERER_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+PORTABLE_CSP = RENDERER_CSP.replace("img-src 'self' data:", "img-src data:")
+# SHA-256 of the three reviewed renderer stylesheets.
+STYLESHEETS = {
+    'c60b6abc40df06f3021d5c2d1359ffb5fee09d07d74d66bd410c57ebae0c41bd',
+    'd935a7465105ddcb0fa065516503149abc2671c9b586811acf23023126fafd14',
+    '4ed32002510d9a12f511f94a52b4089a328176b9a49e5cd2b713edc448ec299e',
+}
+
+MAX_SOURCE_BYTES = 32 * 1024 * 1024
+MAX_PACKAGE_BYTES = 64 * 1024 * 1024
+MAX_HTML_PARTS = 200_000
+MAX_IMAGE_BYTES = 20 * 1024 * 1024
+# Deliberately limited to semantic report markup and embedded raster pictures.
+REPORT_TAGS = set(('html head meta title style body main h1 h2 h3 h4 h5 h6 p a '
+                   'strong em s del code pre blockquote ul ol li table thead tbody '
+                   'tr th td colgroup col div picture source img br hr').split())
+GLOBAL_ATTRIBUTES = {'id', 'class', 'title', 'lang'}
+TAG_ATTRIBUTES = {
+    'html': {'data-theme'}, 'meta': {'charset', 'name', 'content'},
+    'a': {'href', 'name'}, 'ol': {'start'}, 'col': {'style'},
+    'th': {'style', 'colspan', 'rowspan'}, 'td': {'style', 'colspan', 'rowspan'},
+    'img': {'src', 'alt', 'width', 'height', 'loading'},
+    'source': {'media', 'srcset', 'type'},
+}
+
+
+def image_type(data):
+    for magic, mime in ((b'\x89PNG\r\n\x1a\n', 'image/png'), (b'\xff\xd8\xff', 'image/jpeg'),
+                        (b'GIF87a', 'image/gif'), (b'GIF89a', 'image/gif')):
+        if data.startswith(magic):
+            return mime
+    if data.startswith(b'RIFF') and data[8:12] == b'WEBP':
+        return 'image/webp'
+    raise ValueError('figure must be PNG, JPEG, GIF or WebP; render other formats first')
+
+
+class PackageHTML(HTMLParser):
+    def __init__(self, source, roots):
+        super().__init__(convert_charrefs=False)
+        self.source, self.roots = source, roots
+        self.parts, self.images, self.local_links = [], {}, []
+        self.output_bytes = 0
+        self.theme, self.in_style = None, False
+        self.root_end = None
+        self.head_start = None
+
+    def append(self, part):
+        self.output_bytes += len(part.encode('utf-8'))
+        if self.output_bytes > MAX_PACKAGE_BYTES or len(self.parts) >= MAX_HTML_PARTS:
+            raise ValueError('HTML exceeds the package processing budget')
+        self.parts.append(part)
+
+    def embed(self, value):
+        if value.startswith('data:'):
+            match = re.fullmatch(r'data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)', value)
+            if not match or len(value) > MAX_IMAGE_BYTES * 2:
+                raise ValueError('unsupported embedded figure')
+            data = base64.b64decode(match[2], validate=True)
+            if image_type(data) != match[1] or len(data) > MAX_IMAGE_BYTES:
+                raise ValueError('invalid embedded figure')
+            return value
+        url = urlsplit(value)
+        if url.scheme or url.netloc or url.query or url.fragment:
+            raise ValueError('figure must name an approved local file; remote images are not fetched')
+        path = (self.source.parent / unquote(url.path)).resolve(strict=True)
+        if not any(path.is_relative_to(root) for root in self.roots):
+            raise ValueError('figure escapes approved asset roots')
+        if not path.is_file() or path.stat().st_size > MAX_IMAGE_BYTES:
+            raise ValueError('figure is not a bounded regular file')
+        with path.open('rb') as handle:
+            data = handle.read(MAX_IMAGE_BYTES + 1)
+        if len(data) > MAX_IMAGE_BYTES:
+            raise ValueError('figure exceeds size limit')
+        mime = image_type(data)
+        self.images[value] = {'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data), 'mime': mime}
+        return 'data:' + mime + ';base64,' + base64.b64encode(data).decode('ascii')
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in REPORT_TAGS:
+            raise ValueError('active HTML and external styles are unsupported')
+        if len({key for key, _ in attrs}) != len(attrs):
+            raise ValueError('duplicate HTML attributes')
+        values = dict(attrs)
+        if tag == 'meta' and values == {'http-equiv': 'Content-Security-Policy', 'content': RENDERER_CSP}:
+            return
+        if set(values) - GLOBAL_ATTRIBUTES - TAG_ATTRIBUTES.get(tag, set()):
+            raise ValueError('unsupported report HTML attribute')
+        if any(key.startswith('on') or key == 'http-equiv' for key in values):
+            raise ValueError('active HTML attributes are unsupported')
+        if 'style' in values:
+            style = values['style'] or ''
+            alignment = tag in ('th', 'td') and re.fullmatch(
+                r'text-align:\s*(?:left|right|center|start|end);?', style, re.I)
+            width = re.fullmatch(r'width:\s*([0-9]+(?:\.[0-9]+)?)%;?', style, re.I) if tag == 'col' else None
+            if not alignment and not (width and 0 < float(width[1]) <= 100):
+                raise ValueError('only table-cell alignment and bounded percentage column widths are supported')
+        if tag == 'html':
+            if self.theme is not None or any(part.strip().lower() not in ('', '<!doctype html>') for part in self.parts):
+                raise ValueError('expected a single report root')
+            self.theme = values.get('data-theme')
+        if tag == 'style':
+            self.in_style = True
+        for key in ('href', 'src'):
+            if key in values and not (tag == 'img' and key == 'src'):
+                value = values[key] or ''
+                if (any(ord(c) < 32 for c in value)
+                        or urlsplit(value).scheme.lower() not in ('', 'http', 'https', 'mailto')):
+                    raise ValueError('unsupported URL scheme')
+        if tag == 'a' and values.get('href'):
+            target = urlsplit(values['href'])
+            if not target.scheme and not target.netloc and target.path:
+                self.local_links.append(values['href'])
+        key = 'src' if tag == 'img' else 'srcset' if tag == 'source' else None
+        if key:
+            if not values.get(key):
+                raise ValueError('figure is missing its image URL')
+            values[key] = self.embed(values[key])
+            self.append('<' + tag + ''.join(' ' + name + ('="' + escape(value, quote=True) + '"'
+                               if value is not None else '') for name, value in values.items()) + '>')
+        else:
+            self.append(self.get_starttag_text())
+            if tag == 'html':
+                self.root_end = len(self.parts)
+            if tag == 'head' and self.head_start is None:
+                if self.root_end is None or any(p.strip() for p in self.parts[self.root_end:-1]):
+                    raise ValueError('report head must immediately follow the root')
+                self.head_start = len(self.parts)
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag not in ('img', 'source', 'br', 'hr', 'meta', 'col'):
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        if tag not in REPORT_TAGS:
+            raise ValueError('unsupported report HTML closing element')
+        if tag == 'style':
+            self.in_style = False
+        self.append('</' + tag + '>')
+
+    def handle_data(self, data):
+        if self.in_style and hashlib.sha256(data.encode()).hexdigest() not in STYLESHEETS:
+            raise ValueError('stylesheet must match a reviewed report theme')
+        self.append(data)
+
+    def handle_entityref(self, name):
+        self.append('&' + name + ';')
+
+    def handle_charref(self, name):
+        self.append('&#' + name + ';')
+
+    def handle_decl(self, decl):
+        if decl.lower() != 'doctype html':
+            raise ValueError('unsupported HTML declaration')
+        self.append('<!' + decl + '>')
+
+    def handle_comment(self, data):
+        pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--source', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--asset-root', type=Path, action='append', required=True)
+    args = parser.parse_args()
+    try:
+        if args.source.is_symlink() or not args.source.is_file():
+            raise ValueError('source must be a regular non-symlink HTML file')
+        if args.source.suffix.lower() != '.html' or args.output.suffix.lower() != '.html':
+            raise ValueError('source and output must use .html')
+        roots = [root.resolve(strict=True) for root in args.asset_root]
+        if not all(root.is_dir() for root in roots):
+            raise ValueError('asset roots must be directories')
+        with args.source.open('rb') as handle:
+            source = handle.read(MAX_SOURCE_BYTES + 1)
+        if len(source) > MAX_SOURCE_BYTES:
+            raise ValueError('HTML exceeds the source size limit')
+        package = PackageHTML(args.source.resolve(), roots)
+        package.feed(source.decode('utf-8'))
+        package.close()
+        if package.theme not in ('light', 'dark', 'system'):
+            raise ValueError('HTML theme metadata is required; verify or generate the selected export first')
+        policy = '<meta http-equiv="Content-Security-Policy" content="' + PORTABLE_CSP + '">'
+        if package.head_start is None:
+            package.parts.insert(package.root_end, '<head>' + policy + '</head>')
+        else:
+            package.parts.insert(package.head_start, policy)
+        if package.output_bytes + len(policy) + (13 if package.head_start is None else 0) > MAX_PACKAGE_BYTES:
+            raise ValueError('HTML exceeds the package size limit')
+        result = ''.join(package.parts).encode('utf-8')
+        with open(args.output, 'xb', opener=lambda path, flags: os.open(path, flags, 0o600)) as handle:
+            handle.write(result)
+        print(json.dumps({'source': str(args.source), 'output': str(args.output), 'theme': package.theme,
+                          'source_sha256': hashlib.sha256(source).hexdigest(),
+                          'html_sha256': hashlib.sha256(args.output.read_bytes()).hexdigest(),
+                          'embedded_images': package.images,
+                          'local_links_requiring_publication_mapping': sorted(set(package.local_links))}))
+    except (OSError, UnicodeError, ValueError) as error:
+        print('error: ' + str(error), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
