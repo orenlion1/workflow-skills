@@ -23,6 +23,15 @@ Preview the selected release and commit before applying. Preserve this repositor
 configuration, templates, authentication and required checks.
 ```
 
+Related repositories:
+
+- [Skill Sync](https://github.com/orenlion1/skill-sync) installs and updates these skills as
+  verified releases.
+- [Skill Ownership](https://github.com/orenlion1/skill-ownership) supplies the ownership checks
+  this catalog carries.
+- [Investigation Skills](https://github.com/orenlion1/investigation-skills) is a consumer of
+  this catalog.
+
 Select any subset. The catalog has one version; selected packages update together.
 Consumers commit complete runtime folders plus `policy/skill-sync/workflow-skills.json`.
 Ordinary tests validate those files offline. Checking for new releases and updating requires
