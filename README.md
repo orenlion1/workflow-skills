@@ -14,29 +14,26 @@ through [Skill Sync](https://github.com/orenlion1/skill-sync).
 
 ## Install and update
 
-Use a released Skill Sync installation:
+**You need** [Skill Sync](https://github.com/orenlion1/skill-sync#quick-start) carried in the
+receiving repository, and Python 3.10+, Git and the GitHub CLI signed in (`gh auth status`).
+
+Paste the request into the agent from the receiving repository's root. Rerun it when a
+release is announced.
 
 ```text
 Use skill-sync to adopt open-edit-close-execute, profile-manager, publish-it, release-it,
-workflow-artifact-naming and token-usage from https://github.com/orenlion1/workflow-skills.
-Preview the selected release and commit before applying. Preserve this repository's own
-configuration, templates, authentication and required checks.
+workflow-artifact-naming and token-usage, or update the carried copies to the latest release
+if they already exist. Preview the selected release and commit before applying. Preserve
+this repository's own configuration, templates, authentication and required checks.
+
+skill-sync: https://github.com/orenlion1/skill-sync
+workflow-skills: https://github.com/orenlion1/workflow-skills
 ```
-
-Related repositories:
-
-- [Skill Sync](https://github.com/orenlion1/skill-sync) installs and updates these skills as
-  verified releases.
-- [Skill Ownership](https://github.com/orenlion1/skill-ownership) supplies the ownership checks
-  this catalog carries.
-- [Investigation Skills](https://github.com/orenlion1/investigation-skills) is a consumer of
-  this catalog.
 
 Select any subset. The catalog has one version; selected packages update together.
 Consumers commit complete runtime folders plus `policy/skill-sync/workflow-skills.json`.
-Ordinary tests validate those files offline. Checking for new releases and updating requires
-authenticated read access to this repository; a public repository's default Actions token
-does not have that access.
+Ordinary tests validate those files offline. Checking for new releases and updating reads
+this public repository through the signed-in GitHub CLI; no access grant is needed.
 
 ## Ownership and migration
 
