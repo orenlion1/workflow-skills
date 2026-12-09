@@ -1,0 +1,4 @@
+interface:
+  display_name: "Grafana CLI"
+  short_description: "Prepare gcx skills and authenticate Grafana"
+  default_prompt: "Use $gcx-cli for setup, skill refresh and authentication. Use the receiving host's selected query workflow for Grafana resource queries and preserve its authorization and verification gates."
