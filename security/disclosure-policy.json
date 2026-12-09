@@ -32,7 +32,8 @@
     "learn.chatgpt.com",
     "claude.ai",
     "platform.claude.com",
-    "agentskills.io"
+    "agentskills.io",
+    "harvestdocs.greenhouse.io"
   ],
   "public_urls": [
     "https://bitbucket.org/example-org/observability-config/src/master/",
@@ -40,7 +41,9 @@
     "https://example-org.atlassian.net/wiki/spaces/OPS/pages/123456789/Investigations",
     "https://code.claude.com/docs/en/statusline#context-window-fields",
     "https://code.claude.com/docs/en/agent-sdk/cost-tracking",
-    "https://pypi.org/simple"
+    "https://pypi.org/simple",
+    "https://auth.greenhouse.io/token",
+    "https://harvest.greenhouse.io/v3/"
   ],
   "public_email_domains": [
     "users.noreply.github.com"

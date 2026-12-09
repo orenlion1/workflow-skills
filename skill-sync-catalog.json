@@ -11,7 +11,8 @@
     "aws-mcp",
     "gcx-cli",
     "rovo-dev-mcp",
-    "slack-mcp"
+    "slack-mcp",
+    "greenhouse-api"
   ],
   "packages": {
     "open-edit-close-execute": {
@@ -53,6 +54,10 @@
       "host_files": []
     },
     "slack-mcp": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "greenhouse-api": {
       "dependencies": [],
       "host_files": []
     }

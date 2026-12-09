@@ -1,6 +1,6 @@
 # Workflow Skills
 
-Ten portable agent skills, maintained once and distributed as verified, versioned releases
+Eleven portable agent skills, maintained once and distributed as verified, versioned releases
 through [Skill Sync](https://github.com/orenlion1/skill-sync).
 
 | Skill | Responsibility | Receiving repository supplies |
@@ -20,6 +20,7 @@ runtime folders are independent packages; importing them grants no live operatio
 | [AWS MCP](skills/aws-mcp/SKILL.md) | AWS authentication and bounded read-only MCP queries | Explicit profile, allowed Regions, resources and authorization |
 | [Grafana CLI](skills/gcx-cli/SKILL.md) | gcx installation, authentication and command mechanics | Explicit context and selected query workflow |
 | [Rovo Dev MCP](skills/rovo-dev-mcp/SKILL.md) | Atlassian MCP connectivity and scoped access checks | Product grants and requested resources |
+| [Greenhouse API](skills/greenhouse-api/SKILL.md) | Harvest v3 access and approved scorecard submission with read-back | Secure API helper, scoped resources and workflow approvals |
 | [Slack MCP](skills/slack-mcp/SKILL.md) | Slack MCP connectivity and OAuth diagnosis | Connection and scoped read authorization |
 
 ## Install and update
@@ -32,7 +33,7 @@ release is announced.
 
 ```text
 Use skill-sync to adopt open-edit-close-execute, profile-manager, publish-it, release-it,
-workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp and slack-mcp,
+workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp, slack-mcp and greenhouse-api,
 or update the carried copies to the latest release if they already exist. Preview the selected release and commit before applying. Preserve
 this repository's own configuration, templates, authentication and required checks.
 
