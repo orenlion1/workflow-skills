@@ -7,7 +7,11 @@
     "publish-it",
     "release-it",
     "workflow-artifact-naming",
-    "token-usage"
+    "token-usage",
+    "aws-mcp",
+    "gcx-cli",
+    "rovo-dev-mcp",
+    "slack-mcp"
   ],
   "packages": {
     "open-edit-close-execute": {
@@ -33,6 +37,22 @@
       "host_files": []
     },
     "token-usage": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "aws-mcp": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "gcx-cli": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "rovo-dev-mcp": {
+      "dependencies": [],
+      "host_files": []
+    },
+    "slack-mcp": {
       "dependencies": [],
       "host_files": []
     }

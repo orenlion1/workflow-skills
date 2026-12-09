@@ -12,7 +12,10 @@ This document routes requests to their owners. Each owner holds its workflow, gu
 | release-it | [release-it](skills/release-it/SKILL.md) |
 | workflow-artifact-naming | [workflow-artifact-naming](skills/workflow-artifact-naming/SKILL.md) |
 | skill-ownership | [skill-ownership](skills/skill-ownership/SKILL.md) |
-
+| aws-mcp | [aws-mcp](skills/aws-mcp/SKILL.md) |
+| gcx-cli | [gcx-cli](skills/gcx-cli/SKILL.md) |
+| rovo-dev-mcp | [rovo-dev-mcp](skills/rovo-dev-mcp/SKILL.md) |
+| slack-mcp | [slack-mcp](skills/slack-mcp/SKILL.md) |
 | Token usage and effort accounting | [Token Usage](skills/token-usage/SKILL.md) |
 
 ## Required Dependencies

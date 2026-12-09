@@ -1,6 +1,6 @@
 # Workflow Skills
 
-Six portable agent skills, maintained once and distributed as verified, versioned releases
+Ten portable agent skills, maintained once and distributed as verified, versioned releases
 through [Skill Sync](https://github.com/orenlion1/skill-sync).
 
 | Skill | Responsibility | Receiving repository supplies |
@@ -12,6 +12,16 @@ through [Skill Sync](https://github.com/orenlion1/skill-sync).
 | [Workflow Artifact Naming](skills/workflow-artifact-naming/SKILL.md) | Resolve workflow artifact identity and location | Optional `workflow-artifact-naming.json` |
 | [Token Usage](skills/token-usage/SKILL.md) | Local conversation effort and token accounting | Explicitly scoped evidence and accounting cutoff |
 
+The access skills are maintained here after migration from Investigation Skills. Their
+runtime folders are independent packages; importing them grants no live operation authority.
+
+| Skill | Responsibility | Receiving repository supplies |
+| --- | --- | --- |
+| [AWS MCP](skills/aws-mcp/SKILL.md) | AWS authentication and bounded read-only MCP queries | Explicit profile, allowed Regions, resources and authorization |
+| [Grafana CLI](skills/gcx-cli/SKILL.md) | gcx installation, authentication and command mechanics | Explicit context and selected query workflow |
+| [Rovo Dev MCP](skills/rovo-dev-mcp/SKILL.md) | Atlassian MCP connectivity and scoped access checks | Product grants and requested resources |
+| [Slack MCP](skills/slack-mcp/SKILL.md) | Slack MCP connectivity and OAuth diagnosis | Connection and scoped read authorization |
+
 ## Install and update
 
 **You need** [Skill Sync](https://github.com/orenlion1/skill-sync#quick-start) carried in the
@@ -22,8 +32,8 @@ release is announced.
 
 ```text
 Use skill-sync to adopt open-edit-close-execute, profile-manager, publish-it, release-it,
-workflow-artifact-naming and token-usage, or update the carried copies to the latest release
-if they already exist. Preview the selected release and commit before applying. Preserve
+workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp and slack-mcp,
+or update the carried copies to the latest release if they already exist. Preview the selected release and commit before applying. Preserve
 this repository's own configuration, templates, authentication and required checks.
 
 skill-sync: https://github.com/orenlion1/skill-sync
