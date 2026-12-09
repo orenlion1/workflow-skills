@@ -40,7 +40,13 @@
     "https://example-org.atlassian.net/wiki/spaces/OPS/pages/123456789/Investigations",
     "https://code.claude.com/docs/en/statusline#context-window-fields",
     "https://code.claude.com/docs/en/agent-sdk/cost-tracking",
-    "https://pypi.org/simple"
+    "https://pypi.org/simple",
+    "https://auth.greenhouse.io/token",
+    "https://harvest.greenhouse.io/v3/",
+    "https://harvestdocs.greenhouse.io/docs/authentication",
+    "https://harvestdocs.greenhouse.io/reference/get_v3-scorecard-candidate-attributes",
+    "https://harvestdocs.greenhouse.io/reference/patch_v3-scorecards-id",
+    "https://harvestdocs.greenhouse.io/reference/post_v3-scorecards"
   ],
   "public_email_domains": [
     "users.noreply.github.com"
