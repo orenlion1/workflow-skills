@@ -7,11 +7,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = {'open-edit-close-execute', 'profile-manager', 'publish-it', 'release-it',
             'workflow-artifact-naming', 'token-usage', 'aws-mcp', 'gcx-cli',
-            'rovo-dev-mcp', 'slack-mcp'}
+            'rovo-dev-mcp', 'slack-mcp', 'greenhouse-api'}
 
 
 class DistributionTests(unittest.TestCase):
-    def test_catalog_contains_only_the_ten_independent_packages(self):
+    def test_catalog_contains_only_the_declared_independent_packages(self):
         catalog = json.loads((ROOT / 'skill-sync-catalog.json').read_text())
         self.assertEqual(catalog['schema'], 'skill-sync-catalog/v1')
         self.assertEqual(catalog['id'], 'workflow-skills')

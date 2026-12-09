@@ -1,7 +1,7 @@
 # Versioning and release
 
 The GitHub repository is `orenlion1/workflow-skills`. `VERSION` and `package.json`
-hold the same stable, unprefixed SemVer. The catalog has one version and ten independently
+hold the same stable, unprefixed SemVer. The catalog has one version and eleven independently
 selectable native packages. The carried Skill Ownership dependency has its own locked version.
 No package registry publication or deployment is part of a release.
 

@@ -15,6 +15,7 @@ This document routes requests to their owners. Each owner holds its workflow, gu
 | aws-mcp | [aws-mcp](skills/aws-mcp/SKILL.md) |
 | gcx-cli | [gcx-cli](skills/gcx-cli/SKILL.md) |
 | rovo-dev-mcp | [rovo-dev-mcp](skills/rovo-dev-mcp/SKILL.md) |
+| greenhouse-api | [greenhouse-api](skills/greenhouse-api/SKILL.md) |
 | slack-mcp | [slack-mcp](skills/slack-mcp/SKILL.md) |
 | Token usage and effort accounting | [Token Usage](skills/token-usage/SKILL.md) |
 
