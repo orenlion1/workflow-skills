@@ -1,6 +1,7 @@
 {
   "schema": "skill-size-baseline/v1",
   "skills": {
+    "skills/hydrate-task": 4612,
     "skills/open-edit-close-execute": 3414,
     "skills/profile-manager": 19784,
     "skills/publish-it": 17400,

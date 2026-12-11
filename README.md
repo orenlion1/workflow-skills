@@ -1,11 +1,12 @@
 # Workflow Skills
 
-Eleven portable agent skills, maintained once and distributed as verified, versioned releases
+Twelve portable agent skills, maintained once and distributed as verified, versioned releases
 through [Skill Sync](https://github.com/orenlion1/skill-sync).
 
 | Skill | Responsibility | Receiving repository supplies |
 | --- | --- | --- |
 | [Open/Edit/Close/Execute](skills/open-edit-close-execute/SKILL.md) | Editor closure barrier and saved-input continuation | Input path, checks and authorized continuation |
+| [Hydrate Task](skills/hydrate-task/SKILL.md) | Prepare a saved task for another agent or session | The saved task, accessible artifacts and any host-specific continuation rules |
 | [Profile Manager](skills/profile-manager/SKILL.md) | Private local resource profiles | Its own Resources template and optional `profile-manager.json` |
 | [Publish It](skills/publish-it/SKILL.md) | Publish existing artifacts and verify delivery | Artifacts, destinations, approved transports and authentication |
 | [Release It](skills/release-it/SKILL.md) | Protected repository release lifecycle | Its own `VERSIONING.md`, identity and required gates |
@@ -32,7 +33,7 @@ Paste the request into the agent from the receiving repository's root. Rerun it 
 release is announced.
 
 ```text
-Use skill-sync to adopt open-edit-close-execute, profile-manager, publish-it, release-it,
+Use skill-sync to adopt open-edit-close-execute, hydrate-task, profile-manager, publish-it, release-it,
 workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp, slack-mcp and greenhouse-api,
 or update the carried copies to the latest release if they already exist. Preview the selected release and commit before applying. Preserve
 this repository's own configuration, templates, authentication and required checks.
@@ -50,3 +51,6 @@ Installing a skill activates no investigation, publication or release. Keep rece
 settings outside carried skill folders. Declare any necessary local adaptation with its path
 and reason in the lock; updates preserve those bytes, so review adaptations for compatibility
 whenever upstream changes.
+
+Use `hydrate task <path>` to prepare a saved task for handoff. It records the last verified
+status, evidence links, the next action, and any missing prerequisite.

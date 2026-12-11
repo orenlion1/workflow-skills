@@ -2,6 +2,7 @@
   "schema": "skill-sync-catalog/v1",
   "id": "workflow-skills",
   "roots": [
+    "hydrate-task",
     "open-edit-close-execute",
     "profile-manager",
     "publish-it",
@@ -15,6 +16,10 @@
     "greenhouse-api"
   ],
   "packages": {
+    "hydrate-task": {
+      "dependencies": [],
+      "host_files": []
+    },
     "open-edit-close-execute": {
       "dependencies": [],
       "host_files": []
