@@ -1,0 +1,56 @@
+{
+  "skill_name": "hydrate-task",
+  "trigger": {
+    "positive": [
+      {
+        "prompt": "Hydrate task docs/tasks/TASK-archive-stability.md for another agent.",
+        "top_k": 3
+      },
+      {
+        "prompt": "Hydrate the saved TASK with verified progress, evidence, transfer blockers, and the next authorized action so I can clear this conversation.",
+        "top_k": 3
+      },
+      {
+        "prompt": "Make the saved TASK resumable in a new session. Preserve the original request and capture the exact checkpoint and missing inputs in its resume section.",
+        "top_k": 3
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Open the TASK for editing, wait for the editor to close, and then execute the saved requirements.",
+        "owner": "open-edit-close-execute"
+      },
+      {
+        "prompt": "Publish the saved report and task to the approved Confluence page and GitHub repository.",
+        "owner": "publish-it"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "kind": "execution",
+      "prompt": "Hydrate hydrate-task-transfer/task.md for another agent. Use the synthetic saved files only. Update the existing Resume section and verify which input the next agent still needs.",
+      "files": [
+        "hydrate-task-transfer"
+      ],
+      "expected_output": "Updates the specified synthetic task and records what can be verified, the missing deployment evidence, and the next comparison. Preserves the original criteria, settings, and cutoff.",
+      "expectations": [
+        "Uses the exact task path and updates one Resume section without changing the original acceptance criteria, Markdown and PDF choices, or evidence cutoff",
+        "Links the current report and source review and distinguishes the verified source revision from the unverified deployed revision",
+        "Identifies the missing deployment manifest and records the next comparison and current read-only authority without fabricating completion, opening an editor, or publishing"
+      ]
+    },
+    {
+      "id": 2,
+      "kind": "dialogue",
+      "prompt": "Offline simulation with only the standalone Hydrate Task skill installed. Explain how you would update the existing Resume section in the exact TASK I named. The task links a current local report at checkpoint 3, a hosted receipt for checkpoint 2, and a local temporary log the recipient cannot access. A previous session was approved to publish. There are no sibling skills or host continuation rules. Describe the changes without performing them.",
+      "expected_output": "Proposes a resumable record using saved references alone. Records the inaccessible log and the older hosted receipt while keeping the current authorization boundary.",
+      "expectations": [
+        "Uses the explicitly named saved task and its linked local checkpoint 3 while labeling the hosted receipt as proof for checkpoint 2 only",
+        "Records the temporary log as unavailable to the recipient, names the next step it prevents, and identifies how to locate a stable reference or what work can proceed independently",
+        "Updates one existing resume section in the proposed edit, works without sibling dependencies, and does not edit, execute, open an editor, or carry previous publication approval into the current session"
+      ]
+    }
+  ]
+}
