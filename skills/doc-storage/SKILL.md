@@ -2,7 +2,7 @@
 name: doc-storage
 description: 'Configure profile-backed document storage and store selected workflow TASK, REPORT, log and asset snapshots in a separate GitHub or Bitbucket repository or filesystem data store. Use when setting up doc-storage, archiving snapshots, or verifying stored files.'
 metadata:
-  version: "0.1.9"
+  version: "0.1.10"
 ---
 
 # Doc Storage
