@@ -13,7 +13,8 @@
     "gcx-cli",
     "rovo-dev-mcp",
     "slack-mcp",
-    "greenhouse-api"
+    "greenhouse-api",
+    "doc-storage"
   ],
   "packages": {
     "hydrate-task": {
@@ -64,6 +65,12 @@
     },
     "greenhouse-api": {
       "dependencies": [],
+      "host_files": []
+    },
+    "doc-storage": {
+      "dependencies": [
+        "profile-manager"
+      ],
       "host_files": []
     }
   }

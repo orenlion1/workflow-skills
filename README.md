@@ -1,6 +1,6 @@
 # Workflow Skills
 
-Twelve portable agent skills, maintained once and distributed as verified, versioned releases
+Thirteen portable agent skills, maintained once and distributed as verified, versioned releases
 through [Skill Sync](https://github.com/orenlion1/skill-sync).
 
 | Skill | Responsibility | Receiving repository supplies |
@@ -9,6 +9,7 @@ through [Skill Sync](https://github.com/orenlion1/skill-sync).
 | [Hydrate Task](skills/hydrate-task/SKILL.md) | Prepare a saved task for another agent or session | The saved task, accessible artifacts and any host-specific continuation rules |
 | [Profile Manager](skills/profile-manager/SKILL.md) | Private local resource profiles | Its own Resources template and optional `profile-manager.json` |
 | [Publish It](skills/publish-it/SKILL.md) | Publish existing artifacts and verify delivery | Artifacts, destinations, approved transports and authentication |
+| [Doc Storage](skills/doc-storage/SKILL.md) | Store and verify selected working-document snapshots | A Profile Manager template with a Document storage field and an accessible GitHub or directory destination |
 | [Release It](skills/release-it/SKILL.md) | Protected repository release lifecycle | Its own `VERSIONING.md`, identity and required gates |
 | [Workflow Artifact Naming](skills/workflow-artifact-naming/SKILL.md) | Resolve workflow artifact identity and location | Optional `workflow-artifact-naming.json` |
 | [Token Usage](skills/token-usage/SKILL.md) | Local conversation effort and token accounting | Explicitly scoped evidence and accounting cutoff |
@@ -33,7 +34,7 @@ Paste the request into the agent from the receiving repository's root. Rerun it 
 release is announced.
 
 ```text
-Use skill-sync to adopt open-edit-close-execute, hydrate-task, profile-manager, publish-it, release-it,
+Use skill-sync to adopt open-edit-close-execute, hydrate-task, profile-manager, publish-it, doc-storage, release-it,
 workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp, slack-mcp and greenhouse-api,
 or update the carried copies to the latest release if they already exist. Preview the selected release and commit before applying. Preserve
 this repository's own configuration, templates, authentication and required checks.
@@ -54,3 +55,32 @@ whenever upstream changes.
 
 Use `hydrate task <path>` to prepare a saved task for handoff. It records the last verified
 status, evidence links, the next action, and any missing prerequisite.
+
+## Store documents in another repository
+
+Add the storage field to the Resources section of your host's Profile Manager template:
+
+```markdown
+- Document storage: `<GitHub repository URL or file URI>`
+```
+
+In the source checkout, replace `OWNER` with your GitHub organization and configure the
+destination through Profile Manager.
+
+```bash
+git clone https://github.com/OWNER/delivery-docs.git ../delivery-docs
+profile=(python3 -B skills/profile-manager/scripts/profile_env.py --repository-root .)
+"${profile[@]}" schema
+"${profile[@]}" set --profile delivery-docs \
+  --field 'DOCUMENT_STORAGE=https://github.com/OWNER/delivery-docs' --dry-run
+"${profile[@]}" set --profile delivery-docs \
+  --field 'DOCUMENT_STORAGE=https://github.com/OWNER/delivery-docs'
+"${profile[@]}" show --profile delivery-docs
+```
+
+Then ask Doc Storage to store your saved `docs/tasks/TASK-…` and `docs/reports/REPORT-…`
+with their selected assets using the `delivery-docs` profile. The GitHub pull request
+preserves those relative paths. Use an existing directory with a `file:///absolute/path`
+destination for filesystem storage. See the [storage procedure](skills/doc-storage/references/storage.md).
+
+Doc Storage draws on [Agent Tasks' External Docs workflow](https://github.com/orenlion1/agent-tasks/tree/7260948/skills/external-docs).
