@@ -79,7 +79,9 @@ profile=(python3 -B skills/profile-manager/scripts/profile_env.py --repository-r
 ```
 
 Then ask Doc Storage to store your saved `docs/tasks/TASK-…` and `docs/reports/REPORT-…`
-with their selected assets using the `delivery-docs` profile. The documentation pull request preserves those relative paths.
+with their selected assets using the `delivery-docs` profile and a stable dated name such as
+`2026-12-14-checkout`. For a source named `source-repo`, the documentation pull request stores
+the snapshot under `source-repo/2026-12-14-checkout/` and preserves the relative paths within it.
 
 For a Bitbucket Cloud destination, clone the repository or point `--checkout` at an existing
 clone. Store the repository URL in `DOCUMENT_STORAGE` to select its default branch. A branch URL such as
