@@ -9,7 +9,7 @@ through [Skill Sync](https://github.com/orenlion1/skill-sync).
 | [Hydrate Task](skills/hydrate-task/SKILL.md) | Prepare a saved task for another agent or session | The saved task, accessible artifacts and any host-specific continuation rules |
 | [Profile Manager](skills/profile-manager/SKILL.md) | Private local resource profiles | Its own Resources template and optional `profile-manager.json` |
 | [Publish It](skills/publish-it/SKILL.md) | Publish existing artifacts and verify delivery | Artifacts, destinations, approved transports and authentication |
-| [Doc Storage](skills/doc-storage/SKILL.md) | Store and verify selected working-document snapshots | A Profile Manager template with a Document storage field and an accessible GitHub or directory destination |
+| [Doc Storage](skills/doc-storage/SKILL.md) | Store and verify selected working-document snapshots | A Profile Manager template with a Document storage field and an accessible GitHub, Bitbucket, or directory destination |
 | [Release It](skills/release-it/SKILL.md) | Protected repository release lifecycle | Its own `VERSIONING.md`, identity and required gates |
 | [Workflow Artifact Naming](skills/workflow-artifact-naming/SKILL.md) | Resolve workflow artifact identity and location | Optional `workflow-artifact-naming.json` |
 | [Token Usage](skills/token-usage/SKILL.md) | Local conversation effort and token accounting | Explicitly scoped evidence and accounting cutoff |
@@ -61,7 +61,7 @@ status, evidence links, the next action, and any missing prerequisite.
 Add the storage field to the Resources section of your host's Profile Manager template:
 
 ```markdown
-- Document storage: `<GitHub repository URL or file URI>`
+- Document storage: `<GitHub or Bitbucket repository URL or file URI>`
 ```
 
 In the source checkout, replace `OWNER` with your GitHub organization and configure the
@@ -79,8 +79,11 @@ profile=(python3 -B skills/profile-manager/scripts/profile_env.py --repository-r
 ```
 
 Then ask Doc Storage to store your saved `docs/tasks/TASK-…` and `docs/reports/REPORT-…`
-with their selected assets using the `delivery-docs` profile. The GitHub pull request
-preserves those relative paths. Use an existing directory with a `file:///absolute/path`
+with their selected assets using the `delivery-docs` profile. The documentation pull request preserves those relative paths.
+
+For a Bitbucket Cloud destination, clone the repository or point `--checkout` at an existing
+clone. Store the repository URL in `DOCUMENT_STORAGE` to select its default branch. A branch URL such as
+`https://bitbucket.org/example-org/observability-config/src/master/` selects an explicit base. Use an existing directory with a `file:///absolute/path`
 destination for filesystem storage. See the [storage procedure](skills/doc-storage/references/storage.md).
 
 Doc Storage draws on [Agent Tasks' External Docs workflow](https://github.com/orenlion1/agent-tasks/tree/7260948/skills/external-docs).

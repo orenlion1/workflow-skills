@@ -1,10 +1,12 @@
 """Exercise profile-backed snapshots across real temporary stores."""
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from urllib.parse import urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 STORAGE = ROOT / 'skills/doc-storage/scripts/doc_storage.py'
@@ -23,7 +25,7 @@ class DocStorageTests(unittest.TestCase):
         self.git_init(self.source, 'source')
         self.write(self.source, 'templates/TASK.md',
                    b'# Task\n\n## Resources\n\n'
-                   b'- Document storage: `<GitHub repository URL or file URI>`\n')
+                   b'- Document storage: `<GitHub or Bitbucket repository URL or file URI>`\n')
         self.write(self.source, '.gitignore', b'.env\n')
         self.task = 'docs/tasks/TASK-checkout.md'
         self.report = 'docs/reports/REPORT-checkout.md'
@@ -104,6 +106,69 @@ class DocStorageTests(unittest.TestCase):
         self.configure(other.as_uri())
         self.storage('stage', '--manifest', self.manifest, expected=2)
         self.assertEqual(list(other.iterdir()), [])
+
+    def test_bitbucket_branch_url_and_ignition_remote_resolve_to_same_repository(self):
+        self.git_init(self.target, 'delivery-docs')
+        bitbucket = urlunsplit(('https', 'bitbucket.org', '/archive-test/delivery-docs', '', ''))
+        ssh_host = 'ssh.bitbucket.org'
+        subprocess.run(['git', '-C', self.target, 'remote', 'set-url', 'origin',
+                        f'git@{ssh_host}:archive-test/delivery-docs.git'], check=True)
+        self.configure(bitbucket + '/src/master/')
+        info = self.storage('resolve')
+        self.assertEqual(info['kind'], 'bitbucket')
+        self.assertEqual(info['destination'], bitbucket)
+        self.assertEqual(info['base_branch'], 'master')
+        self.prepare()
+        self.storage('stage', '--manifest', self.manifest)
+        self.assertEqual((self.target / self.task).read_bytes(), self.task_data)
+        self.configure(bitbucket + '/src/other/')
+        self.storage('stage', '--manifest', self.manifest, expected=2)
+        self.configure(bitbucket + '/src/feature%2Fdocs/')
+        self.assertEqual(self.storage('resolve')['base_branch'], 'feature/docs')
+        self.configure(bitbucket + '/src/master/docs/')
+        self.storage('resolve', expected=2)
+        self.configure(bitbucket + '/src/master/')
+        subprocess.run(['git', '-C', self.target, 'remote', 'set-url', '--push', 'origin',
+                        f'git@{ssh_host}:archive-test/unrelated.git'], check=True)
+        self.storage('resolve', expected=2)
+
+    def test_git_read_back_checks_branch_reachability_exact_head_and_file_mode(self):
+        spec = importlib.util.spec_from_file_location('doc_storage', STORAGE)
+        storage = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(storage)
+        self.git_init(self.target, 'delivery-docs')
+
+        def git(*args):
+            return subprocess.check_output(['git', '-C', self.target, *args], text=True).strip()
+
+        git('symbolic-ref', 'HEAD', 'refs/heads/master')
+        self.configure('https://github.com/archive-test/delivery-docs')
+        manifest = self.storage('prepare', '--file', self.task)
+        self.manifest.write_text(json.dumps(manifest), encoding='utf-8')
+        self.storage('stage', '--manifest', self.manifest)
+        git('add', '--', self.task)
+        self.commit(git, 'Archive task')
+        revision = git('rev-parse', 'HEAD')
+        files = json.loads(self.manifest.read_text())['files']
+        remote = self.target.as_uri()
+        self.assertEqual(storage.verify_git_snapshot(remote, files, revision), 'master')
+        git('branch', 'archive/checkout')
+        self.assertEqual(storage.verify_git_snapshot(remote, files, revision, 'archive/checkout'),
+                         'archive/checkout')
+        self.commit(git, 'Advance base', '--allow-empty')
+        self.assertEqual(storage.verify_git_snapshot(remote, files, revision, base_branch='master'),
+                         'master')
+        with self.assertRaisesRegex(storage.DocsError, 'head differs'):
+            storage.verify_git_snapshot(remote, files, revision, 'master')
+        with self.assertRaisesRegex(storage.DocsError, 'missing, stale or has an unexpected mode'):
+            storage.verify_git_snapshot(remote, [dict(files[0], mode='100755')], revision)
+        with self.assertRaisesRegex(storage.DocsError, 'not reachable'):
+            storage.verify_git_snapshot(remote, files, git('rev-parse', 'HEAD'),
+                                        base_branch='archive/checkout')
+
+    def commit(self, git, message, *args):
+        git('-c', 'user.name=Archive Fixture', '-c', 'user.email=fixture@example.org',
+            'commit', '-m', message, *args)
 
 
 if __name__ == '__main__':
