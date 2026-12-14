@@ -10,6 +10,7 @@ This document routes requests to their owners. Each owner holds its workflow, gu
 | `hydrate task`, prepare a saved task for handoff | [Hydrate Task](skills/hydrate-task/SKILL.md) |
 | profile-manager | [profile-manager](skills/profile-manager/SKILL.md) |
 | publish-it | [publish-it](skills/publish-it/SKILL.md) |
+| Store selected task, report, log and asset snapshots | [Doc Storage](skills/doc-storage/SKILL.md) |
 | release-it | [release-it](skills/release-it/SKILL.md) |
 | workflow-artifact-naming | [workflow-artifact-naming](skills/workflow-artifact-naming/SKILL.md) |
 | skill-ownership | [skill-ownership](skills/skill-ownership/SKILL.md) |
