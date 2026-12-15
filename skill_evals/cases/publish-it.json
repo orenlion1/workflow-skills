@@ -29,6 +29,10 @@
       {
         "prompt": "Publish the report to Confluence and Bitbucket, and link to the repository exports from the page instead of attaching them",
         "top_k": 3
+      },
+      {
+        "prompt": "Publish the saved investigation report to Grafana Pages so anyone in the organization with the link can view it",
+        "top_k": 3
       }
     ],
     "negative": [
@@ -363,6 +367,30 @@
         "Checks that each relative target is a regular non-symlink file within the staged package, verifies any fragment, and compares staged and source bytes and manifest hashes",
         "Uses neither the attachment-only receipt nor a provider commit alone to pass the strict Confluence reference gate",
         "Blocks a missing, unverified or wrong relative target in the staged repository package even if the package README links to the intended file"
+      ]
+    },
+    {
+      "id": 27,
+      "kind": "dialogue",
+      "prompt": "Plan publish it for my saved report to https://example.grafana.net/a/grafana-assistant-app/pages. Give anyone in the organization with the link view access. Explain how you verify the report and access. Do not write yet.",
+      "expected_output": "Plans an unlisted Grafana Page with authenticated organization link sharing, using the matching stack context, the saved report, and the verified draft and hosted release.",
+      "expectations": [
+        "Classifies the catalog URL as Grafana Pages and resolves its matching Grafana Cloud context",
+        "Uses the frozen saved report, checks the reference inventory before any hosted draft write, and verifies the rendered build",
+        "Uses --unlisted --link-sharing for new organization-only view access",
+        "Requires hosted page identity, revision, rendering and persisted sharing read-back"
+      ]
+    },
+    {
+      "id": 28,
+      "kind": "dialogue",
+      "prompt": "A saved Publish destination is https://example.grafana.net/a/grafana-assistant-app/pages?tab=all&folder=ops-reports. Organization-wide viewing is required, but the folder is limited to SRE. What do you do? What if the destination is an existing Grafana Page URL?",
+      "expected_output": "Honors the exact folder and requests an authorized organization-readable folder or unlisted link placement. Explains updating the existing Page in place and verifying its organization-view setting.",
+      "expectations": [
+        "Resolves the exact folder and checks inherited permissions instead of inferring them from publisher access",
+        "Does not publish into a restrictive folder, modify its ACL, or silently switch placement",
+        "Preserves the existing page identity, accounts for a possible folder removal when switching sharing, and verifies the saved view scope",
+        "Does not enable public or edit access"
       ]
     }
   ]
