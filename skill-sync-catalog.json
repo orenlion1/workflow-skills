@@ -14,7 +14,8 @@
     "rovo-dev-mcp",
     "slack-mcp",
     "greenhouse-api",
-    "doc-storage"
+    "doc-storage",
+    "nexus-registry-auth"
   ],
   "packages": {
     "hydrate-task": {
@@ -71,6 +72,10 @@
       "dependencies": [
         "profile-manager"
       ],
+      "host_files": []
+    },
+    "nexus-registry-auth": {
+      "dependencies": [],
       "host_files": []
     }
   }
