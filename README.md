@@ -24,6 +24,7 @@ runtime folders are independent packages; importing them grants no live operatio
 | [Rovo Dev MCP](skills/rovo-dev-mcp/SKILL.md) | Atlassian MCP connectivity and scoped access checks | Product grants and requested resources |
 | [Greenhouse API](skills/greenhouse-api/SKILL.md) | Harvest v3 access and approved scorecard submission with read-back | Secure API helper, scoped resources and workflow approvals |
 | [Slack MCP](skills/slack-mcp/SKILL.md) | Slack MCP connectivity and OAuth diagnosis | Connection and scoped read authorization |
+| [Nexus Registry Auth](skills/nexus-registry-auth/SKILL.md) | Nexus repository and OCI manifest access checks | HTTPS origins and a local credential file |
 
 ## Install and update
 
@@ -35,7 +36,7 @@ release is announced.
 
 ```text
 Use skill-sync to adopt open-edit-close-execute, hydrate-task, profile-manager, publish-it, doc-storage, release-it,
-workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp, slack-mcp and greenhouse-api,
+workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp, slack-mcp, greenhouse-api and nexus-registry-auth,
 or update the carried copies to the latest release if they already exist. Preview the selected release and commit before applying. Preserve
 this repository's own configuration, templates, authentication and required checks.
 

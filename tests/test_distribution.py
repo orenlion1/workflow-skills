@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = {'open-edit-close-execute', 'hydrate-task', 'profile-manager', 'publish-it', 'release-it',
             'workflow-artifact-naming', 'token-usage', 'aws-mcp', 'gcx-cli',
-            'rovo-dev-mcp', 'slack-mcp', 'greenhouse-api', 'doc-storage'}
+            'rovo-dev-mcp', 'slack-mcp', 'greenhouse-api', 'doc-storage', 'nexus-registry-auth'}
 
 
 class DistributionTests(unittest.TestCase):

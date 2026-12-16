@@ -19,6 +19,7 @@ This document routes requests to their owners. Each owner holds its workflow, gu
 | rovo-dev-mcp | [rovo-dev-mcp](skills/rovo-dev-mcp/SKILL.md) |
 | greenhouse-api | [greenhouse-api](skills/greenhouse-api/SKILL.md) |
 | slack-mcp | [slack-mcp](skills/slack-mcp/SKILL.md) |
+| Nexus Repository authentication and Docker manifest verification | [Nexus Registry Auth](skills/nexus-registry-auth/SKILL.md) |
 | Token usage and effort accounting | [Token Usage](skills/token-usage/SKILL.md) |
 
 ## Required Dependencies
