@@ -33,6 +33,10 @@
       {
         "prompt": "Publish the saved investigation report to Grafana Pages so anyone in the organization with the link can view it",
         "top_k": 3
+      },
+      {
+        "prompt": "Publish the incident timeline as an image in the existing Confluence investigation report",
+        "top_k": 3
       }
     ],
     "negative": [
@@ -391,6 +395,18 @@
         "Does not publish into a restrictive folder, modify its ACL, or silently switch placement",
         "Preserves the existing page identity, accounts for a possible folder removal when switching sharing, and verifies the saved view scope",
         "Does not enable public or edit access"
+      ]
+    },
+    {
+      "id": 29,
+      "kind": "dialogue",
+      "prompt": "Publish the existing investigation to Confluence. The report has an Incident timeline matrix with precise UTC timestamps, a time range, and links to evidence and charts. The current Confluence page has the same matrix and a separate remediation timeline. Describe the published layout and how you will verify it. Do not write yet.",
+      "expected_output": "Replaces the incident timeline matrix in place with a native inline image and an expandable linked transcript, preserves the heading anchor and unrelated content, and verifies the hosted section and attachment.",
+      "expectations": [
+        "Uses a native inline timeline image as the primary Confluence timeline and preserves event order, timestamps and precision, time zone, ranges and wording",
+        "Places an expandable event-list transcript with the original clickable evidence and chart links immediately below the image",
+        "Uses the existing heading and anchor, removes the incident matrix from the published section, and preserves the remediation timeline, unrelated page content and canonical exports",
+        "Runs attachment and hosted-reference preflight and verifies the published image, downloaded hash, anchor landing and expandable transcript in the browser"
       ]
     }
   ]
