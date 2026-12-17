@@ -8,7 +8,7 @@ through [Skill Sync](https://github.com/orenlion1/skill-sync).
 | [Open/Edit/Close/Execute](skills/open-edit-close-execute/SKILL.md) | Editor closure barrier and saved-input continuation | Input path, checks and authorized continuation |
 | [Hydrate Task](skills/hydrate-task/SKILL.md) | Prepare a saved task for another agent or session | The saved task, accessible artifacts and any host-specific continuation rules |
 | [Profile Manager](skills/profile-manager/SKILL.md) | Private local resource profiles | Its own Resources template and optional `profile-manager.json` |
-| [Publish It](skills/publish-it/SKILL.md) | Publish existing artifacts and verify delivery | Artifacts, destinations, approved transports and authentication |
+| [Publish It](skills/publish-it/SKILL.md) | Publish readable Confluence or Grafana Pages and link verified Doc Storage files | Artifacts, destinations, approved transports and authentication |
 | [Doc Storage](skills/doc-storage/SKILL.md) | Store and verify selected working-document snapshots | A Profile Manager template with a Document storage field and an accessible GitHub, Bitbucket, or directory destination |
 | [Release It](skills/release-it/SKILL.md) | Protected repository release lifecycle | Its own `VERSIONING.md`, identity and required gates |
 | [Workflow Artifact Naming](skills/workflow-artifact-naming/SKILL.md) | Resolve workflow artifact identity and location | Optional `workflow-artifact-naming.json` |
