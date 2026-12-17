@@ -36,7 +36,7 @@ release is announced.
 
 ```text
 Use skill-sync to adopt open-edit-close-execute, hydrate-task, profile-manager, publish-it, doc-storage, release-it,
-workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp, slack-mcp, greenhouse-api and nexus-registry-auth,
+workflow-artifact-naming, token-usage, aws-mcp, gcx-cli, rovo-dev-mcp, slack-mcp, and nexus-registry-auth,
 or update the carried copies to the latest release if they already exist. Preview the selected release and commit before applying. Preserve
 this repository's own configuration, templates, authentication and required checks.
 
