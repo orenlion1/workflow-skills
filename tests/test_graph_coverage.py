@@ -22,9 +22,11 @@ class GraphCoverage(unittest.TestCase):
         self.layout = {'panels': {'traffic': self.panel}, 'windows': deepcopy(windows)}
         self.bindings = {'traffic-query': dict(deepcopy(target), title='Active sites')}
 
-    def check(self, result):
+    def check(self, result, strict=False):
         with tempfile.TemporaryDirectory() as tmp:
             cmd = [sys.executable, str(SCRIPT)]
+            if strict:
+                cmd.append('--require-reading')
             for key in ('inventory', 'layout', 'bindings'):
                 data = getattr(self, key)
                 if data is not None:
@@ -78,3 +80,28 @@ class GraphCoverage(unittest.TestCase):
         self.check(2)
         self.inventory = '{"graphs": {}, "graphs": {}}'
         self.check(2)
+
+    def test_reading_survives_all_modes_and_legacy_checks(self):
+        self.check(2, strict=True)
+        reading = dict(measure='Series', population='Fleet', window='Rolling', limits='No duration')
+        self.graph['reading'] = reading
+        for mode in ('live', 'linked', 'static'):
+            with self.subTest(mode=mode):
+                self.panel['mode'] = self.graph['mode'] = mode
+                if mode == 'static':
+                    del self.panel['binding']
+                    self.panel['sha256'] = self.graph['sha256'] = 'a' * 64
+                    self.graph['reason'] = 'Offline'
+                self.panel.pop('reading', None)
+                self.check(1)
+                self.panel['reading'] = dict(reading, measure='Events')
+                self.check(1, strict=True)
+                self.panel['reading'] = deepcopy(reading)
+                self.check(0, strict=True)
+        for bad in [None, {}, dict(reading, limits=' '), dict(reading, population=True)]:
+            self.panel['reading'] = self.graph['reading'] = bad
+            self.check(2, strict=True)
+        self.graph['reading'] = reading
+        self.inventory['graphs']['second'] = dict(self.graph)
+        del self.inventory['graphs']['second']['reading']
+        self.check(2, strict=True)
