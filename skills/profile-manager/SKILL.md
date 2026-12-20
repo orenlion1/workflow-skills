@@ -152,23 +152,17 @@ never migrate it. Entry rules are in [list fields](references/profile-store.md#l
 
 ## Compose environmental and application profiles
 
-For `load profile: prod-us, app-alpha`, pass both names in **one** command. Repeat
-`--profile` on `load`, `show`, `render` and `endpoints`. Preview the existing draft with
-`load --profile prod-us --profile app-alpha --task docs/tasks/TASK.md --dry-run`.
-Use the same selection for endpoint reads. This reads live sources and writes only the
-requested TASK. Separate loads would treat the first load's output as explicit task inputs.
-See [live selection](references/profile-store.md#live-selection) for pair-specific routing.
+For `load profile: prod-us, app-alpha`, pass `--profile prod-us --profile app-alpha` in
+one `load`. Repeat both flags on `show`, `render` and `endpoints`. See
+[live selection and routing](references/profile-store.md#live-selection).
 
-`compose` persists a named combined snapshot of ordered sources in `.env`; preview it with
-`--dry-run`, then `load` the snapshot into a TASK. Display names “Prod US” and “App Alpha” use
-CLI identifiers `prod-us` and `app-alpha`. Source, target, union, `--replace` and snapshot
-rules are in [profile composition](references/profile-store.md#profile-composition).
+For a [saved snapshot](references/profile-store.md#profile-composition), preview `compose`
+with `--dry-run`, save it, then `load` the target. “Prod US” and “App Alpha” use CLI
+names `prod-us` and `app-alpha`.
 
-- List fields form a first-seen ordered union, deduplicated, with limits revalidated; every
-  other stored field, including stored PDF and history defaults, must agree. A conflict fails
-  before any write, naming the field without its values. Never pick a winner: align or clear the
-  conflicting source setting, or resolve that one field with `--field` carrying a value the
-  user states, never one you chose from a source.
+- Deduplicate list unions in order and revalidate limits. Other fields must agree unless
+  explicitly resolved. Stop before writing on conflicts, naming only the field. Never
+  choose a winner. Ask the user to align or clear it, or supply a `--field` value.
 - Sources and unrelated `.env` bytes stay unchanged, the store stays ignored and `0600`, and
   every profile is read back after the write.
 - Live links use [`set --inherit`](references/profile-store.md#environment-inheritance).
