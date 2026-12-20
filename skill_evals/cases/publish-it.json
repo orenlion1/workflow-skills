@@ -171,6 +171,17 @@
         "Uses static graphs with source, period and caveats on the second page and records why",
         "Preserves historical evidence, checks each destination before and after publication and does not widen access"
       ]
+    },
+    {
+      "id": 13,
+      "kind": "dialogue",
+      "prompt": "Revise two previously approved pages. A live chart shows positive rolling counter increases for a fleet and a companion counts affected series. The static page lost its caption and a later correction challenges a proposed cause. Describe the publication decision.",
+      "expected_output": "Reopens the review, preserves the corrected finding and checks the visible explanation in both modes.",
+      "expectations": [
+        "Reconciles the correction with the author and keeps source attribution and causal limits visible",
+        "Distinguishes overlap from duration, filters from missing samples, series from events and fleet from site",
+        "Requires reviewed readings in both modes before writing and on read-back, blocking missing captions even if bindings match"
+      ]
     }
   ]
 }
