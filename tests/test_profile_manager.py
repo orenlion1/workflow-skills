@@ -62,6 +62,86 @@ class ProfileStoreTests(unittest.TestCase):
         self.ok('ignore')
         self.ok('init')
 
+    def test_shared_settings_keep_task_overrides_and_snapshot_independent(self):
+        self.ignore_and_init()
+        self.ok('ignore', '--settings')
+        with self.template.open('a') as template:
+            template.write('- Document storage: `<directory or repository>`\n')
+        self.ok('settings-set', '--group', 'shared', '--field', 'FAN_OUT=disabled',
+                '--field', 'DOCUMENT_STORAGE=file:///example/reports')
+        for name in ('one', 'two'):
+            self.ok('set', '--profile', name, '--settings', 'shared', '--field', 'REPO=' + name)
+        self.assertNotIn('__FAN_OUT', self.store.read_text())
+        self.assertEqual(self.ok('show', '--profile', 'one')['field_sources']['FAN_OUT'],
+                         'settings:shared')
+        task = self.root / 'TASK.md'
+        task.write_text('## Resources\n- Fan-out: `enabled`\n')
+        loaded = self.ok('load', '--profile', 'one', '--task', str(task), '--dry-run')
+        self.assertEqual(loaded['fields']['FAN_OUT'], 'enabled')
+        self.assertEqual(loaded['fields']['DOCUMENT_STORAGE'], 'file:///example/reports')
+        snapshot = self.ok('compose', '--profile', 'one', '--profile', 'two', '--into', 'combo')
+        self.assertTrue(snapshot['settings_group'].startswith('snapshot-combo-'))
+        self.assertIn('linked by', self.fails('settings-remove', '--group', 'shared'))
+        preview = self.ok('settings-set', '--group', 'shared', '--field', 'FAN_OUT=enabled', '--dry-run')
+        self.assertEqual(preview['affected_profiles'], ['one', 'two'])
+        self.assertEqual(self.ok('show', '--profile', 'one')['effective_fan_out'], 'disabled')
+        self.ok('settings-set', '--group', 'shared', '--field', 'FAN_OUT=enabled')
+        self.assertEqual(self.ok('show', '--profile', 'two')['effective_fan_out'], 'enabled')
+        self.assertEqual(self.ok('show', '--profile', 'combo')['effective_fan_out'], 'disabled')
+        self.assertEqual((self.root / '.settings').stat().st_mode & 0o777, 0o600)
+
+    def test_migration_reuses_groups_and_preserves_inheritance_and_unmanaged_bytes(self):
+        self.ignore_and_init()
+        self.ok('ignore', '--settings')
+        self.store.write_bytes(
+            b"# untouched\r\nOTHER='value'\r\n"
+            b"PROFILE__OPS__REPO='ops'\r\nPROFILE__OPS__FAN_OUT='disabled'\r\n"
+            b"PROFILE__BASE__REPO='base'\r\nPROFILE__BASE__FAN_OUT='disabled'\r\n"
+            b"PROFILE__APP__REPO='app'\r\nPROFILE__APP__0INHERIT='ops:FAN_OUT'\r\n"
+        )
+        before = self.store.read_bytes()
+        expected = {name: self.ok('render', '--profile', name) for name in ('ops', 'base', 'app')}
+        plan = self.ok('migrate-settings')
+        self.assertEqual(len({item['group'] for item in plan['profiles']}), 1)
+        self.assertEqual(self.store.read_bytes(), before)
+        self.assertFalse((self.root / '.settings').exists())
+        self.ok('migrate-settings', '--apply')
+        migrated = self.store.read_bytes()
+        self.assertIn(b"# untouched\r\nOTHER='value'\r\n", migrated)
+        self.assertNotIn(b'__FAN_OUT=', migrated)
+        self.assertEqual(self.ok('migrate-settings', '--apply')['profiles'], [])
+        settings = (self.root / '.settings').read_bytes()
+        self.store.write_bytes(before)  # Interrupt after the settings file has been written.
+        self.ok('migrate-settings', '--apply')
+        self.assertEqual((self.root / '.settings').read_bytes(), settings)
+        self.assertEqual(self.store.read_bytes(), migrated)
+        for name, resources in expected.items():
+            self.assertEqual(self.ok('render', '--profile', name), resources)
+
+    def test_settings_fail_closed_on_conflicts_missing_groups_and_custom_store(self):
+        self.ignore_and_init()
+        self.ok('ignore', '--settings')
+        self.ok('settings-set', '--group', 'shared', '--field', 'FAN_OUT=disabled')
+        self.assertIn('belongs in the profile store',
+                      self.fails('settings-set', '--group', 'shared', '--field', 'AWS_REGION=us-east-1'))
+        self.store.write_text("PROFILE__APP__REPO='app'\nPROFILE__APP__0SETTINGS='shared'\n"
+                              "PROFILE__APP__FAN_OUT='enabled'\n")
+        self.assertIn('conflicts with its settings group on FAN_OUT',
+                      self.fails('show', '--profile', 'app'))
+        isolated = self.root / '.env.isolated'
+        isolated.write_bytes(self.store.read_bytes())
+        self.assertIn('settings group is not in the store',
+                      self.fails('--env', str(isolated), 'show', '--profile', 'app'))
+        self.assertIn('conflicts with its settings group',
+                      self.fails('--env', str(isolated), '--settings-file', '.settings',
+                                 'show', '--profile', 'app'))
+        self.assertIn('settings group is not in the store',
+                      self.fails('set', '--profile', 'app', '--settings', 'missing'))
+        before = self.store.read_bytes()
+        self.assertIn('conflicts with its settings group', self.fails('migrate-settings', '--apply'))
+        self.assertEqual(self.store.read_bytes(), before)
+
+
     def test_repository_profile_resolves_live_environment_fields(self):
         self.ignore_and_init()
         self.ok('set', '--profile', 'ops', '--field', 'REPO=environment-repo',

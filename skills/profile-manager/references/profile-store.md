@@ -1,6 +1,7 @@
 # Resource profile store and schema contract
 
-The profile store is one `.env` file at the repository root: local, untracked, owner-only.
+The profile store is `.env` at the repository root: local, untracked, owner-only.
+Use [split settings](split-settings.md) for optional named groups in `.settings`.
 This contract covers how it is parsed and written, how the schema is derived from the task
 template, and what each command accepts. Rules stated once apply to every field of that kind.
 A tested end-to-end run is in [profile-composition-example.md](profile-composition-example.md).
