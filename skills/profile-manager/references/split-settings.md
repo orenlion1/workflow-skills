@@ -15,6 +15,21 @@ cover the default path before its first write. When using a separate `--env` pat
 `--settings-file PATH` to select an independent settings file and arrange Git ignore
 coverage for that path. Real credentials still belong to their integration's credential store.
 
+## Apply settings across the workspace
+
+Use the reserved `default` group for fields that should apply to every profile without
+profile links. For example, `settings-set --group default --field FAN_OUT=disabled`
+writes `SETTINGS__DEFAULT__FAN_OUT='disabled'`. Each field in this group takes precedence
+over a saved profile, inherited value, or named group for the same field. TASK values and
+command overrides still take precedence. Fields omitted from the workspace group keep their
+existing profile behavior. Set shared delivery or historical destinations here only when
+every profile should use the same scope.
+
+`show` reports these values with the source `settings:default`. Edits to the group preview
+the affected profiles. Profile and compose writes leave these fields in the workspace store,
+and migrations skip their shadowed profile entries. Removing a field or the group restores
+the normal profile resolution for that field.
+
 ## Select and edit a group
 
 Run these commands with the same helper and `--repository-root` as other profile commands:

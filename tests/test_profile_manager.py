@@ -62,6 +62,41 @@ class ProfileStoreTests(unittest.TestCase):
         self.ok('ignore')
         self.ok('init')
 
+    def test_workspace_settings_apply_without_links_and_keep_explicit_task_precedence(self):
+        self.ignore_and_init()
+        self.ok('ignore', '--settings')
+        routes = {name: 'https://example.atlassian.net/wiki/spaces/' + name.upper()
+                  for name in ('one', 'two')}
+        for name, route in routes.items():
+            self.ok('set', '--profile', name, '--field', 'REPO=' + name,
+                    '--field', 'FAN_OUT=enabled', '--field', 'PUBLISH=' + route)
+        args = ('settings-set', '--group', 'default', '--field', 'FAN_OUT=disabled')
+        self.assertEqual(self.ok(*args, '--dry-run')['affected_profiles'], ['one', 'two'])
+        self.ok(*args)
+        for name, route in routes.items():
+            shown = self.ok('show', '--profile', name)
+            self.assertEqual(shown['field_sources']['FAN_OUT'], 'settings:default')
+            self.assertEqual(shown['effective_fan_out'], 'disabled')
+            self.assertEqual(shown['fields']['PUBLISH'], route)
+            self.assertNotIn('settings_group', shown)
+        self.assertIn('workspace settings', self.fails(
+            'set', '--profile', 'one', '--field', 'FAN_OUT=enabled'))
+        self.ok('set', '--profile', 'three', '--field', 'REPO=three')
+        self.assertNotIn('PROFILE__THREE__FAN_OUT', self.store.read_text())
+        task = self.root / 'TASK.md'
+        task.write_text('## Resources\n- Fan-out: `enabled`\n')
+        self.assertEqual(self.ok('load', '--profile', 'one', '--task', str(task),
+                                '--dry-run')['fields']['FAN_OUT'], 'enabled')
+        composed = self.ok('compose', '--profile', 'one', '--profile', 'two', '--into', 'combo',
+                           '--field', 'PUBLISH=' + routes['one'])
+        self.assertEqual(composed['fields']['FAN_OUT'], 'disabled')
+        self.assertNotIn('__FAN_OUT', '\n'.join(
+            line for line in (self.root / '.settings').read_text().splitlines()
+            if line.startswith('SETTINGS__SNAPSHOT_COMBO_')))
+        self.ok('settings-remove', '--group', 'default')
+        self.assertEqual(self.ok('show', '--profile', 'one')['effective_fan_out'], 'enabled')
+
+
     def test_shared_settings_keep_task_overrides_and_snapshot_independent(self):
         self.ignore_and_init()
         self.ok('ignore', '--settings')

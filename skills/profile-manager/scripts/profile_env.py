@@ -34,6 +34,7 @@ HISTORICAL_WINDOW = 'RHYMING_HISTORICAL_WINDOW_DAYS'
 INHERIT = '0INHERIT'
 SETTINGS_LINK = '0SETTINGS'
 SETTINGS_PREFIX = 'SETTINGS__'
+DEFAULT_SETTINGS_GROUP = 'default'
 DEFAULT_HISTORICAL_WINDOW_DAYS = '7'
 GENERATE_MARKDOWN = 'GENERATE_MARKDOWN'
 GENERATE_HTML = 'GENERATE_HTML'
@@ -636,6 +637,10 @@ def inheritance(specification, schema):
     return source, fields
 
 
+def workspace_settings(schema):
+    return schema.get('settings_groups', {}).get(DEFAULT_SETTINGS_GROUP, {})
+
+
 def linked_settings(values, schema):
     group = values.get(SETTINGS_LINK)
     if group is None:
@@ -652,13 +657,16 @@ def resolve_profile(store_values, schema, name, sources=None):
     values = store_values.get(name)
     if values is None:
         raise ProfileError('profile is not in the store: ' + name)
-    # Legacy toggle values resolve to their canonical value without rewriting the store.
+    workspace = workspace_settings(schema)
+    # Keep saved overrides as fallback data for fields the workspace does not manage.
     known = {field: check_field(field, value) for field, value in values.items()
-             if field in schema['fields']}
+             if field in schema['fields'] and field not in workspace}
     direct = linked_settings(values, schema)
     if sources is not None:
         sources.update(dict.fromkeys(known, 'profile'))
     for field, value in direct.items():
+        if field in workspace:
+            continue
         if field in known and known[field] != value:
             raise ProfileError('profile ' + name + ' conflicts with its settings group on ' + field)
         known[field] = value
@@ -673,6 +681,8 @@ def resolve_profile(store_values, schema, name, sources=None):
             raise ProfileError('environment profile must be standalone: ' + source)
         inherited_settings = linked_settings(environment, schema)
         for field in fields:
+            if field in workspace:
+                continue
             inherited_value = inherited_settings.get(field)
             if field in environment:
                 legacy_value = check_field(field, environment[field])
@@ -685,6 +695,9 @@ def resolve_profile(store_values, schema, name, sources=None):
                 known[field] = inherited_value
                 if sources is not None:
                     sources[field] = 'inherited:' + source
+    known.update(workspace)
+    if sources is not None:
+        sources.update(dict.fromkeys(workspace, 'settings:' + DEFAULT_SETTINGS_GROUP))
     unknown = sorted(field for field in values
                      if field not in {INHERIT, SETTINGS_LINK} and field not in schema['fields'])
     return known, unknown
@@ -761,6 +774,11 @@ def command_set(arguments, context):
             cleared.append(field)
         else:
             updates[field] = check_field(field, value)
+    workspace = workspace_settings(schema)
+    shared_updates = sorted(workspace.keys() & updates.keys())
+    if shared_updates:
+        raise ProfileError('edit workspace settings with settings-set --group default: ' +
+                           ', '.join(shared_updates))
     if not updates and not cleared and arguments.inherit is None and arguments.settings is None:
         raise ProfileError('supply at least one FIELD=value')
     store = profiles(context['managed'])
@@ -774,6 +792,8 @@ def command_set(arguments, context):
     elif arguments.inherit == '':
         values.pop(INHERIT, None)
     if arguments.settings:
+        if arguments.settings == DEFAULT_SETTINGS_GROUP:
+            raise ProfileError('workspace settings apply without a profile link')
         if arguments.settings.startswith('snapshot-') and arguments.settings != existing.get(SETTINGS_LINK):
             raise ProfileError('a composed snapshot group belongs to its original profile')
         values[SETTINGS_LINK] = profile_name(arguments.settings)
@@ -782,13 +802,14 @@ def command_set(arguments, context):
     if SETTINGS_LINK in values and SETTINGS_FIELDS.intersection(updates):
         raise ProfileError('edit linked workflow settings with settings-set')
     inherited = inheritance(values[INHERIT], schema)[1] if INHERIT in values else []
-    legacy = SETTINGS_LINK not in values
+    legacy = SETTINGS_LINK not in values and not workspace
     if (legacy and values and HISTORICAL_WINDOW in schema['fields'] and HISTORICAL_WINDOW not in cleared
-            and HISTORICAL_WINDOW not in inherited
+            and HISTORICAL_WINDOW not in inherited and HISTORICAL_WINDOW not in workspace
             and (not existing or 'RHYMING_ENDPOINTS' in values)):
         values.setdefault(HISTORICAL_WINDOW, DEFAULT_HISTORICAL_WINDOW_DAYS)
     for field, default in SETTING_DEFAULTS.items():
-        if legacy and values and field in schema['fields'] and field not in cleared and field not in inherited:
+        if (legacy and values and field in schema['fields'] and field not in cleared
+                and field not in inherited and field not in workspace):
             values.setdefault(field, default)
     for field in list(values):
         if field in {INHERIT, SETTINGS_LINK}:
@@ -842,13 +863,19 @@ def command_compose(arguments, context):
     store = profiles(context['managed'])
     if target in store and not arguments.replace:
         raise ProfileError('target profile already exists; use --replace to replace it')
-    overrides = explicit_fields(arguments.field, context['schema'])
+    schema = context['schema']
+    workspace = workspace_settings(schema)
+    overrides = explicit_fields(arguments.field, schema)
+    if workspace.keys() & overrides.keys():
+        raise ProfileError('edit workspace settings with settings-set --group default')
     values, lists = {}, {field: [] for field in LIST_FIELDS}
     for name in names:
         known, unknown = resolve_profile(store, context['schema'], name)
         if unknown:
             raise ProfileError('source profile has unknown fields; verify the intended template')
         for field, value in known.items():
+            if field in workspace:
+                continue
             if field in LIST_FIELDS:
                 for entry in resource_values(value, field):
                     if entry not in lists[field]:
@@ -867,10 +894,9 @@ def command_compose(arguments, context):
     if values:
         for field, default in (*SETTING_DEFAULTS.items(),
                                (HISTORICAL_WINDOW, DEFAULT_HISTORICAL_WINDOW_DAYS)):
-            if field in context['schema']['fields']:
+            if field in schema['fields'] and field not in workspace:
                 values.setdefault(field, default)
-    schema = context['schema']
-    effective = dict(values)
+    effective = dict(values, **workspace)
     snapshot = None
     settings_body = context['settings_body']
     if context['settings_exists'] or arguments.settings_file:
@@ -1477,7 +1503,7 @@ def command_settings_set(arguments, context):
     groups[group] = values
     proposed = dict(schema, settings_groups=groups)
     store = profiles(context['managed'])
-    affected = settings_users(store, schema, group)
+    affected = sorted(store) if group == DEFAULT_SETTINGS_GROUP else settings_users(store, schema, group)
     for name in affected:
         known, _ = resolve_profile(store, proposed, name)
         render_section(proposed, known)
@@ -1493,14 +1519,20 @@ def command_settings_remove(arguments, context):
     groups = dict(schema['settings_groups'])
     if group not in groups:
         raise ProfileError('settings group is not in the store: ' + group)
-    affected = settings_users(profiles(context['managed']), schema, group)
-    if affected:
-        raise ProfileError('settings group is linked by: ' + ', '.join(affected))
+    store = profiles(context['managed'])
+    linked = settings_users(store, schema, group)
+    if linked:
+        raise ProfileError('settings group is linked by: ' + ', '.join(linked))
     del groups[group]
     proposed = dict(schema, settings_groups=groups)
+    affected = sorted(store) if group == DEFAULT_SETTINGS_GROUP else []
+    for name in affected:
+        known, _ = resolve_profile(store, proposed, name)
+        render_section(proposed, known)
     body = settings_body_with_group(context['settings_body'], group, {})
     relative = publish_settings(context, proposed, body, arguments.dry_run)
-    return {'group': group, 'store': relative, 'dry_run': arguments.dry_run}
+    return {'group': group, 'store': relative, 'affected_profiles': affected,
+            'dry_run': arguments.dry_run}
 
 
 def allocate_group(groups, values, stem):
@@ -1530,7 +1562,7 @@ def command_migrate_settings(arguments, context):
     changes = []
     for name in selected:
         original = store[name]
-        moved = SETTINGS_FIELDS.intersection(original).intersection(schema['fields'])
+        moved = SETTINGS_FIELDS.intersection(original, schema['fields']) - workspace_settings(schema).keys()
         if not moved:
             continue
         known, _ = resolve_profile(store, schema, name)
