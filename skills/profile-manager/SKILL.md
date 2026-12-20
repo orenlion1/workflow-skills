@@ -59,7 +59,7 @@ show --profile example
 render --profile example
 endpoints --profile example
 compose --profile prod-us --profile app-alpha --into prod-us-app-alpha [--field F=v] [--replace] [--dry-run]
-load --profile example --task docs/tasks/TASK.md [--field F=v] [--replace] [--dry-run]
+load --profile example [--profile app-alpha] --task docs/tasks/TASK.md [--field F=v] [--replace] [--dry-run]
 lint [--profile example] [--task docs/tasks/TASK.md] [--fix] [--dry-run]
 remove --profile example
 remove-env [--dry-run] [--force]
@@ -151,6 +151,13 @@ never migrate it. Entry rules are in [list fields](references/profile-store.md#l
   identities and cardinality after user overrides, then applies its explicitly selected channel workflow. Profile storage installs no fan-out workflow.
 
 ## Compose environmental and application profiles
+
+For `load profile: prod-us, app-alpha`, pass both names in **one** command. Repeat
+`--profile` on `load`, `show`, `render` and `endpoints`. Preview the existing draft with
+`load --profile prod-us --profile app-alpha --task docs/tasks/TASK.md --dry-run`.
+Use the same selection for endpoint reads. This reads live sources and writes only the
+requested TASK. Separate loads would treat the first load's output as explicit task inputs.
+See [live selection](references/profile-store.md#live-selection) for pair-specific routing.
 
 `compose` persists a named combined snapshot of ordered sources in `.env`; preview it with
 `--dry-run`, then `load` the snapshot into a TASK. Display names “Prod US” and “App Alpha” use
