@@ -62,7 +62,11 @@ def load_policy(path, require_private=False, *, include_private=True):
     elif require_private:
         raise ValueError('private fingerprints required')
     for entry in policy['blocked_fingerprints']:
-        if (type(entry['length']) is not int or not 3 <= entry['length'] <= 128
+        if (not isinstance(entry, dict)
+                or not {'length', 'sha256'} <= entry.keys() <= {'length', 'sha256', 'match'}
+                or entry.get('match', 'substring') not in ('substring', 'token')
+                or type(entry['length']) is not int or not 3 <= entry['length'] <= 128
+                or not isinstance(entry['sha256'], str)
                 or not re.fullmatch('[a-f0-9]{64}', entry['sha256'])):
             raise ValueError('invalid fingerprint')
     for key in ('public_url_hosts', 'public_email_domains'):
@@ -100,7 +104,24 @@ def without_commit_signature(text):
 def identifier_rules(text, policy, *, short_text=None):
     rules = set()
     canonical = normalize(text)
-    short_digests = {e['sha256'] for e in policy['blocked_fingerprints'] if e['length'] == 3}
+    substrings = []
+    tokens = {}
+    for entry in policy['blocked_fingerprints']:
+        if entry.get('match') == 'token':
+            tokens.setdefault(entry['length'], set()).add(entry['sha256'])
+        else:
+            substrings.append(entry)
+    # Token rules apply only to complete alphanumeric runs, including in decoded URLs.
+    # Keep the signature exclusion limited to short aliases.
+    if tokens:
+        for width, digests in tokens.items():
+            source = short_text if width == 3 and short_text is not None else text
+            folded = unicodedata.normalize('NFKC', source).casefold()
+            if any(len(word) == width and hashlib.sha256(word.encode()).hexdigest() in digests
+                   for word in re.findall('[a-z0-9]+', folded)):
+                rules.add('institution-fingerprint')
+                break
+    short_digests = {e['sha256'] for e in substrings if e['length'] == 3}
     if short_digests:
         # For three-character aliases, join only complete short fragments. Joining arbitrary
         # word tails, source tokens and lines creates aliases that weren't present in the text.
@@ -108,7 +129,7 @@ def identifier_rules(text, policy, *, short_text=None):
         if any(hashlib.sha256((match.group(1) or normalize(match.group(2))).encode()).hexdigest()
                in short_digests for match in SHORT_ALIAS.finditer(folded)):
             rules.add('institution-fingerprint')
-    for entry in policy['blocked_fingerprints']:
+    for entry in substrings:
         width = entry['length']
         if width > 3 and any(hashlib.sha256(canonical[i:i + width].encode()).hexdigest() == entry['sha256']
                for i in range(len(canonical) - width + 1)):
@@ -208,7 +229,7 @@ class Scanner:
         parts = PurePosixPath(path).parts
         lowered = [p.casefold() for p in parts]
         if (not parts or lowered[0] in PRIVATE_ROOTS or '__pycache__' in lowered
-                or any(p == '.env' or p.startswith('.env.') and p != '.env.example'
+                or any(p in {'.env', '.settings'} or p.startswith('.env.') and p != '.env.example'
                        or p.endswith(('.pem', '.key', '.p12', '.pfx', '.pyc', '.pyo', '.bundle'))
                        for p in lowered)):
             self.report('private-path', path)

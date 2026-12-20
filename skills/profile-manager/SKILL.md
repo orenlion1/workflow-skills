@@ -13,11 +13,9 @@ This skill owns the store, schema and ignore rules. The
 limits and per-command behavior; read the linked section before a dependent operation. A tested
 end-to-end run is in [profile-composition-example.md](references/profile-composition-example.md).
 
-- **Store.** One `.env` at the repository root: local, untracked, owner-only, never committed.
-  It names one person's accounts, channels and contexts, not reviewed repository policy. Only
-  `PROFILE__` keys are interpreted; other entries are preserved byte-for-byte and their values
-  never parsed, printed, or rewritten. Never source `.env` as shell; read it through the helper.
-  See [store format](references/profile-store.md#store-format).
+- **Stores.** Keep `.env` and optional `.settings` local, untracked and owner-only. Read stores
+  through the helper. See the [store format](references/profile-store.md#store-format) and
+  [split settings](references/split-settings.md) for linking, editing or migrating groups.
 - **Schema.** Derived, never hardcoded: each labeled bullet in the `## Resources` section of
   the receiving repository's selected task template is one field, and a trailing labeled segment on
   the same bullet is a dependent field that cannot be stored or rendered without its primary.
