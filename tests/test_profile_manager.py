@@ -62,6 +62,92 @@ class ProfileStoreTests(unittest.TestCase):
         self.ok('ignore')
         self.ok('init')
 
+    def test_live_pair_preserves_inputs_and_scopes_routes(self):
+        self.ignore_and_init()
+        self.ok('ignore', '--settings')
+        self.ok('settings-set', '--group', 'default', '--field', 'FAN_OUT=disabled')
+        shared = '[{"id":"base","kind":"slack","target":"#shared"}]'
+        scoped = '[{"id":"history","kind":"slack","target":"#local-history"}]'
+        self.ok('set', '--profile', 'base', '--field', 'REPO=base',
+                '--field', 'RHYMING_ENDPOINTS=' + shared)
+        self.ok('set', '--profile', 'app', '--field', 'REPO=["app","common"]',
+                '--inherit', 'base:RHYMING_ENDPOINTS')
+        self.ok('set', '--profile', 'east', '--field', 'REPO=["common","infra"]',
+                '--field', 'AWS_REGION=us-east-1', '--field', 'SLACK_CHANNEL=#ops',
+                '--field', 'RHYMING_ENDPOINTS=[{"id":"ops","kind":"slack","target":"#ops"}]')
+        pair = ('--profile', 'east', '--profile', 'app')
+        self.assertIn('conflicting field RHYMING_ENDPOINTS', self.fails('show', *pair))
+        route = ('set', '--profile', 'app', '--route-for', 'east', '--field',
+                 'SLACK_CHANNEL=#local', '--field', 'RHYMING_ENDPOINTS=' + scoped)
+        before = self.store.read_bytes()
+        self.ok(*route, '--dry-run')
+        self.assertEqual(before, self.store.read_bytes())
+        self.ok(*route)
+        settings = self.root / '.settings'
+        before = self.store.read_bytes(), settings.read_bytes()
+        shown = self.ok('show', *pair)
+        self.assertEqual(shown['profiles'], ['east', 'app'])
+        self.assertEqual(shown['field_sources']['SLACK_CHANNEL'], 'route:app')
+        self.assertEqual(shown['field_sources']['FAN_OUT'], 'settings:default')
+        self.assertEqual(shown['effective_fan_out'], DISABLED)
+        self.assertEqual(json.loads(shown['fields']['REPO']), ['app', 'common', 'infra'])
+        self.assertEqual(shown['fields']['SLACK_CHANNEL'], '#local')
+        self.assertEqual(self.ok('endpoints', *pair)['endpoints'], json.loads(scoped))
+        self.assertEqual(self.ok('endpoints', '--profile', 'app')['endpoints'], json.loads(shared))
+        self.assertEqual(self.ok('show', '--profile', 'east')['fields']['SLACK_CHANNEL'], '#ops')
+        self.assertEqual(self.ok('show', '--profile', 'app', '--profile', 'east')['fields'],
+                         shown['fields'])
+        self.assertNotIn('SLACK_CHANNEL', self.ok('show', '--profile', 'base',
+                                                  '--profile', 'app')['fields'])
+        task = self.root / 'draft.md'
+        task.write_text('## Resources\n')
+        load = ('load', *pair, '--task', str(task))
+        self.assertEqual(self.ok(*load, '--dry-run')['fields'], shown['fields'])
+        self.assertEqual(task.read_text(), '## Resources\n')
+        self.assertTrue(self.ok(*load)['verified'])
+        self.assertEqual(task.read_text().strip(), self.ok('render', *pair).strip())
+        self.assertTrue(self.ok('lint')['clean'])
+        self.assertEqual(before, (self.store.read_bytes(), settings.read_bytes()))
+        self.ok('set', '--profile', 'east', '--field', 'AWS_REGION=us-east-2')
+        self.assertIn('us-east-2', self.ok('render', *pair))
+        self.assertIn('ambiguous', self.fails('show', *pair, '--profile', 'base'))
+        self.assertIn('ambiguous', self.fails('set', '--profile', 'east', '--route-for', 'app',
+                                              '--field', 'SLACK_CHANNEL=#reverse'))
+        self.assertIn('route', self.fails('remove', '--profile', 'east'))
+        self.ok('set', '--profile', 'app', '--route-for', 'east',
+                '--field', 'SLACK_CHANNEL=', '--field', 'RHYMING_ENDPOINTS=')
+        self.ok('remove', '--profile', 'east')
+
+    def test_live_conflict_precedence_and_selection_guards(self):
+        self.ignore_and_init()
+        for name in ('one', 'two', 'three'):
+            self.ok('set', '--profile', name, '--field', 'REPO=' + name,
+                    '--field', 'GRAFANA_CONTEXT=private-' + name)
+        pair = ('--profile', 'one', '--profile', 'two')
+        task = self.root / 'draft.md'
+        task.write_text('## Resources\n')
+        load = ('load', *pair, '--task', str(task))
+        before = self.store.read_bytes()
+        for command in [('show', *pair), ('render', *pair), ('endpoints', *pair), load]:
+            error = self.fails(*command)
+            self.assertIn('conflicting field GRAFANA_CONTEXT', error)
+            self.assertNotIn('private-', error)
+        self.assertEqual(task.read_text(), '## Resources\n')
+        self.fails('show', '--profile', 'one', '--profile', 'one')
+        self.fails('show', '--profile', 'missing', '--profile', 'one')
+        self.fails('set', '--profile', 'one', '--route-for', 'two', '--field', 'AWS_REGION=us-east-1')
+        self.fails('set', '--profile', 'one', '--route-for', 'missing', '--field', 'SLACK_CHANNEL=#ops')
+        self.fails('set', '--profile', 'one', '--route-for', 'two', '--field', 'RHYMING_ENDPOINTS=[]')
+        task.write_text('## Resources\n- Grafana context: `explicit-task`\n')
+        self.fails(*load)
+        self.assertEqual(self.ok(*load, '--replace', '--dry-run')['fields']['GRAFANA_CONTEXT'],
+                         'explicit-task')
+        loaded = self.ok(*load, '--replace', '--field', 'GRAFANA_CONTEXT=explicit-command')
+        self.assertEqual(loaded['fields']['GRAFANA_CONTEXT'], 'explicit-command')
+        self.assertEqual(json.loads(loaded['fields']['REPO']), ['one', 'two'])
+        self.assertEqual(before, self.store.read_bytes())
+        self.assertFalse((self.root / '.settings').exists())
+
     def test_workspace_settings_apply_without_links_and_keep_explicit_task_precedence(self):
         self.ignore_and_init()
         self.ok('ignore', '--settings')

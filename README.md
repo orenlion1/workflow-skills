@@ -57,6 +57,26 @@ whenever upstream changes.
 Use `hydrate task <path>` to prepare a saved task for handoff. It records the last verified
 status, evidence links, the next action, and any missing prerequisite.
 
+## Load an environment and an application
+
+In the receiving repository, select both saved profiles in one request.
+
+```text
+load profile: prod-us, app-alpha
+```
+
+Preview the result for an existing draft from the command line.
+
+```sh
+python3 -B skills/profile-manager/scripts/profile_env.py --repository-root . \
+  load --profile prod-us --profile app-alpha --task docs/tasks/TASK.md --dry-run
+```
+
+Omit `--dry-run` to update the draft. Each load reads the current profiles and shared
+`.settings` without saving a combined profile. Explicit task values win. For Slack and
+historical search destinations that vary by environment, see
+[profile routing](skills/profile-manager/references/profile-store.md#live-selection).
+
 ## Store documents in another repository
 
 Add the storage field to the Resources section of your host's Profile Manager template:
