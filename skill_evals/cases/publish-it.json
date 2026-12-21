@@ -234,6 +234,17 @@
         "Preserves the ranking, citations and acceptance gates",
         "Verifies the current heading link and legacy remediation alias for each supported destination and identifies unsupported landings"
       ]
+    },
+    {
+      "id": 18,
+      "kind": "dialogue",
+      "prompt": "Use the incident title by itself for the Grafana Page catalog title and report heading. Remove the Incident 123 prefix and preserve the existing heading anchor and incident reference.",
+      "expected_output": "Renames the visible title on the existing page and retains the stable incident identity and evidence link.",
+      "expectations": [
+        "Uses the supplied title alone in the catalog and rendered heading",
+        "Preserves heading anchor and incident reference outside the title",
+        "Reads back the title and links on the same published page and exact revision"
+      ]
     }
   ]
 }
