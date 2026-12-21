@@ -56,8 +56,9 @@ Use for authorized Confluence or Grafana Page creation or updates from saved con
    as inline media, use its verified link and adjacent caption. A required missing or
    inaccessible artifact blocks the dependent page write. An explicitly requested storage
    operation runs separately through Doc Storage before the dependent page can publish.
-4. Use [HTML packaging](references/html-packaging.md) for saved HTML. Select only current
-   artifacts. A disabled format creates no download or QA requirement.
+4. Use [HTML packaging](references/html-packaging.md) for saved HTML and the
+   [PDF anchoring workflow](references/pdf-anchoring.md) for requested PDF rendering. Select
+   only current artifacts. A disabled format creates no download or QA requirement.
 
 ## Dashboard graphs
 

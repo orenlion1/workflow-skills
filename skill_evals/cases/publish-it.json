@@ -25,6 +25,10 @@
       {
         "prompt": "Publish the saved incident report to the specified Grafana Notebook with a linked Next steps heading",
         "top_k": 3
+      },
+      {
+        "prompt": "Render the saved investigation report as a PDF with clickable headings and a link to Next steps before publication",
+        "top_k": 3
       }
     ],
     "negative": [
@@ -207,6 +211,17 @@
         "Uses an unprefixed Notebook heading fragment, with separate checks for repeated headings and cross-cell links",
         "Preserves the Notebook path, organization and relevant viewer time parameters in the copied link",
         "Verifies view mode in a fresh tab and reports the outline and exact heading as fallback if the stack lacks heading links"
+      ]
+    },
+    {
+      "id": 16,
+      "kind": "dialogue",
+      "prompt": "Build a PDF-only report with a clickable Next steps link and repeated Evidence headings. Publish the report later using the verified archive.",
+      "expected_output": "Renders a standalone PDF with PDF bookmarks and working local links before artifact verification.",
+      "expectations": [
+        "Uses the anchored PDF renderer with temporary print HTML for PDF-only output",
+        "Verifies the repeated heading bookmarks and cross-page link in the saved PDF before hashing or packaging",
+        "Keeps the PDF output separate from hosted publication and its evidence-link audit"
       ]
     }
   ]
