@@ -43,7 +43,9 @@ Use for authorized Confluence or Grafana Page creation or updates from saved con
 2. Compose the page in the saved report's section order or apply the layout change the
    user requested for that page. For an existing page update, reconcile the saved source
    with its current published revision. Match page navigation to the resulting section
-   order. Put the compact contents after the title and status and before Key Findings.
+   order. Put the compact contents after the title and metadata and before Key Findings.
+   Use a short status line only when it adds current, decision-relevant information. Leave
+   dated status history with the evidence that establishes it.
    Preserve heading and remediation row anchors, findings, proposed actions, caveats and evidence links.
    Use the saved or explicitly requested incident title as the display title and page heading.
    Keep an incident ID available in its metadata or evidence link when the display title omits it.
