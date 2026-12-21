@@ -56,14 +56,16 @@ Apply the [timeline contract](timelines.md) to each event sequence and verify th
 
 ## Contents and supporting sections
 
-Place **In this report** after the report title and status and before **Key Findings**.
+Place **In this report** after the report title and metadata and before **Key Findings**.
+Omit a dated status line when the timeline already records it. Keep material evidence and
+caveats alongside the findings and actions they support.
 Make **In this report** a disclosure that starts open and lets readers collapse the entire menu.
 Show direct **Key Findings** and **Next Steps** links in the compact contents. Group links
 to supporting sections in collapsed disclosures. Stack the groups and the links in each
-open group vertically. After Next Steps, give each major supporting section its own
-full-width disclosure row. Keep Key Findings and Next Steps open and retain their order,
-findings, captions and ranked actions. Use native disclosure controls with visible
-expand indicators and test them with the keyboard and at a narrow viewport.
+open group vertically. Make each main report section independently collapsible with its own
+full-width row. Start **Key Findings** and **Next Steps** open and supporting sections closed.
+Retain the authored order, headline charts, captions and ranked actions. Use native disclosure
+controls with visible expand indicators and test them with the keyboard and at a narrow viewport.
 
 A link to content inside a disclosure must expand its containing disclosures before it
 scrolls to the exact target. Check ordinary contents navigation and a copied direct

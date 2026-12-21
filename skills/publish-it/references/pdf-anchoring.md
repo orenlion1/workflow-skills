@@ -18,7 +18,7 @@ python3 render_anchored_pdf.py report.html report.pdf --browser /path/to/chromiu
 ```
 
 The browser generates clickable PDF bookmarks for the headings and preserves internal
-fragment links. Ensure the print layout exposes links from the collapsed contents and that each
+fragment links. Ensure the print layout expands the contents and report sections, exposes their links, and makes each
 remediation permalink lands on the exact ranked row. The helper checks bookmark titles and order, in-document link destinations and
 valid target pages before writing a new PDF. It keeps the HTML source intact. If the browser
 cannot preserve navigation, correct the print source or renderer and rerender before delivery.
