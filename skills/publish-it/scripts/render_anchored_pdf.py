@@ -92,7 +92,8 @@ def verify_pdf(path, navigation):
                 if name and link['kind'] == pymupdf.LINK_NAMED and name in names:
                     target_page = names[name]['page']
                     if 0 <= target_page < report.page_count and target_page == link.get('page'):
-                        linked.add(name)
+                        # Chromium records URL-encoded fragment names in the PDF.
+                        linked.add(unquote(name))
         missing = sorted(navigation.fragments - linked)
         if missing:
             raise ValueError('PDF is missing internal links to: ' + ', '.join(missing))

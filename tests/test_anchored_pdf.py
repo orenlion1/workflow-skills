@@ -26,7 +26,7 @@ class AnchoredPdfTests(unittest.TestCase):
             '<h2>Evidence</h2><h2>Evidence</h2>', encoding='utf-8'
         )
 
-    def pdf(self, path, *, outline=True, link=True):
+    def pdf(self, path, *, outline=True, link=True, fragment='next-steps'):
         with pymupdf.open() as report:
             report.new_page()
             report.new_page()
@@ -35,12 +35,12 @@ class AnchoredPdfTests(unittest.TestCase):
                                 [2, 'Evidence', 2], [2, 'Evidence', 2]])
             target = report[1].xref
             report.xref_set_key(report.pdf_catalog(), 'Names',
-                                f'<< /Dests << /Names [(next-steps) [{target} 0 R /XYZ 0 800 0]] >> >>')
+                                f'<< /Dests << /Names [({fragment}) [{target} 0 R /XYZ 0 800 0]] >> >>')
             if link:
                 report[0].insert_link({'kind': pymupdf.LINK_GOTO, 'from': pymupdf.Rect(10, 10, 80, 20),
                                        'page': 1, 'to': pymupdf.Point(0, 42)})
                 (annotation,) = report[0].annot_xrefs()
-                report.xref_set_key(annotation[0], 'A', '<< /S /GoTo /D (next-steps) >>')
+                report.xref_set_key(annotation[0], 'A', f'<< /S /GoTo /D ({fragment}) >>')
             report.save(path)
 
     def test_exports_verified_pdf_with_private_permissions(self):
@@ -69,6 +69,15 @@ class AnchoredPdfTests(unittest.TestCase):
                 self.pdf(path, **options)
                 with self.assertRaisesRegex(ValueError, pattern):
                     anchored.verify_pdf(path, navigation)
+
+    def test_verifies_percent_encoded_destination(self):
+        self.html.write_text(self.html.read_text(encoding='utf-8')
+                             .replace('href="#next-steps"', 'href="#caf%C3%A9"')
+                             .replace('id="next-steps"', 'id="café"'), encoding='utf-8')
+        path = self.root / 'unicode.pdf'
+        self.pdf(path, fragment='caf%C3%A9')
+        self.assertEqual(anchored.verify_pdf(path, anchored.source_navigation(self.html)),
+                         {'bookmarks': 4, 'verified_fragments': ['café']})
 
     def test_refuses_duplicate_source_target(self):
         with self.html.open('a', encoding='utf-8') as stream:
