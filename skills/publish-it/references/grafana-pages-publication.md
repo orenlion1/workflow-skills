@@ -63,9 +63,12 @@ Make **In this report** a disclosure that starts open and lets readers collapse 
 Show direct **Key Findings** and **Next Steps** links in the compact contents. Group links
 to supporting sections in collapsed disclosures. Stack the groups and the links in each
 open group vertically. Make each main report section independently collapsible with its own
-full-width row. Start **Key Findings** and **Next Steps** open and supporting sections closed.
-Retain the authored order, headline charts, captions and ranked actions. Use native disclosure
-controls with visible expand indicators and test them with the keyboard and at a narrow viewport.
+full-width disclosure row. Use the same typography, row height, spacing, border, surface
+and expand indicator for all collapsed sections. Start **Key Findings** and **Next Steps**
+open and supporting sections closed. Keep the primary heading semantics and shareable links
+when a section is expanded. Retain the authored order, headline charts, captions and ranked
+actions. Compare the collapsed rows in the same view and exercise keyboard controls and a
+narrow viewport.
 
 A link to content inside a disclosure must expand its containing disclosures before it
 scrolls to the exact target. Check ordinary contents navigation and a copied direct
