@@ -50,7 +50,7 @@ REPORT_TAGS = set(('html head meta title style body main h1 h2 h3 h4 h5 h6 p a '
 GLOBAL_ATTRIBUTES = {'id', 'class', 'title', 'lang'}
 TAG_ATTRIBUTES = {
     'html': {'data-theme'}, 'meta': {'charset', 'name', 'content'},
-    'a': {'href', 'name', 'aria-label'}, 'nav': {'aria-label'}, 'ol': {'start'}, 'col': {'style'},
+    'a': {'href', 'name', 'aria-label'}, 'nav': {'aria-label'}, 'details': {'open'}, 'ol': {'start'}, 'col': {'style'},
     'th': {'style', 'colspan', 'rowspan'}, 'td': {'style', 'colspan', 'rowspan'},
     'img': {'src', 'alt', 'width', 'height', 'loading'},
     'source': {'media', 'srcset', 'type'},
