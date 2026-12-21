@@ -41,8 +41,9 @@ class PublicationTimelines(unittest.TestCase):
 
     def test_portable_contents_and_remediation_permalinks_are_preserved(self):
         source = ('<nav class="report-section-menu" aria-label="In this report">'
+                  '<details open><summary>In this report</summary>'
                   '<details><summary>Supporting sections</summary><ul>'
-                  '<li><a href="#remediation-test-capacity">Capacity</a></li></ul></details></nav>'
+                  '<li><a href="#remediation-test-capacity">Capacity</a></li></ul></details></details></nav>'
                   '<table><tbody><tr id="remediation-test-capacity">'
                   '<td><a href="#remediation-test-capacity" aria-label="Link to test capacity">#</a>'
                   '</td></tr></tbody></table>')
