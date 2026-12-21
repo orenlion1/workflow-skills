@@ -54,10 +54,12 @@ Use for authorized Confluence or Grafana Page creation or updates from saved con
    section aliases on the combined section or ranked table where the destination supports them.
    Preserve a stable, unique permalink for each remediation in the ranked table. Verify the row,
    canonical section and previously shared links. Report any unavailable destination.
-   Use labels, units, legends and controls to explain native visuals. For requested prose
-   edits, remove narration that repeats the visual and retain material interpretation,
-   scope limits, citations and accessible text alternatives. Native tables and charts may
-   present the frozen evidence directly; they do not serve as file storage.
+   Use labels, units, legends and controls to explain native visuals. Before publishing,
+   remove dated status lines already recorded in the timeline, prose that restates a
+   heading, chart, caption or table, and routine process narration. Keep current status
+   that changes an action, and preserve material interpretation, scope limits, citations
+   and accessible text alternatives. Put a repeated claim's evidence link with the
+   surviving claim. Native tables and charts may present frozen evidence directly.
 3. For a cited local file or a file link presented to readers, use a verified existing
    [Doc Storage link](references/repository-publication.md). Link to its actual accessible
    version and verify the reader audience independently. Do not invent links from a
