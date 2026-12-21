@@ -45,6 +45,10 @@ Use for authorized Confluence or Grafana Page creation or updates from saved con
    user requested for that page. For an existing page update, reconcile the saved source
    with its current published revision. Match page navigation to the resulting section
    order. Preserve heading anchors, findings, proposed actions, caveats and evidence links.
+   When a saved report combines its ranked remediation and follow-up checks under **Next Steps**,
+   keep one section with the same title, ranked row order and follow-up placement. Put retired
+   section aliases on the combined section or ranked table where the destination supports them.
+   Verify both the canonical and previously shared landings and report any unavailable alias.
    Use labels, units, legends and controls to explain native visuals. For requested prose
    edits, remove narration that repeats the visual and retain material interpretation,
    scope limits, citations and accessible text alternatives. Native tables and charts may
