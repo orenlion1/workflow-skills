@@ -39,6 +39,18 @@ class PublicationTimelines(unittest.TestCase):
         self.assertIn('<strong>Slack</strong>', rendered)
         self.assertIn('<strong>Incident status</strong>', rendered)
 
+    def test_portable_contents_and_remediation_permalinks_are_preserved(self):
+        source = ('<nav class="report-section-menu" aria-label="In this report">'
+                  '<details><summary>Supporting sections</summary><ul>'
+                  '<li><a href="#remediation-test-capacity">Capacity</a></li></ul></details></nav>'
+                  '<table><tbody><tr id="remediation-test-capacity">'
+                  '<td><a href="#remediation-test-capacity" aria-label="Link to test capacity">#</a>'
+                  '</td></tr></tbody></table>')
+        parser = portable.PackageHTML(SKILL / 'report.html', [SKILL])
+        parser.feed(source)
+        parser.close()
+        self.assertEqual(''.join(parser.parts), source)
+
     def test_portable_markup_preserves_semantics_without_accepting_custom_styles(self):
         source = re.search(r'```html\n(.*?)```', CONTRACT, re.S)[1]
         chart = '<details class="timeline-chart"><summary>Show chart</summary>Rate</details>'

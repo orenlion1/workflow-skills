@@ -30,6 +30,13 @@ STYLESHEETS = {
     '175d975b5e802b0a96fa9f32e590c99920f86c1ef371065c788da2d011a54e0b',
     'b423f207a4c4f28bc634d65e401b99041fcb55f1468217e1544f5a865cc9f49e',
     '9e6f019e59e00756519a5040a529e422c1f7d9e7a211553a96a268694e65d151',
+    # Compact contents and remediation permalinks.
+    '04779cbde7a266843352595292e54240528ea0fa73959379fc788bd3ec67dfae',
+    '82179dad77e58080f42518bf114f9b6f5ec5c102b9bf9fd3fc72c498e43fcf60',
+    'c5904bbb551649b4b68ffa29e3c9388d1480d909471e21a222999be9cb64d776',
+    '16d7bfd448529e1f484f51af70526ffbd053997250298067eb96135994a08a4f',
+    'cc60440d8dedad3f4e98b77bb8678b759d17737c41d6e8ca4b0637413ce740ea',
+    '665f76faf42112a1d1780f5a7dbd45de61c1da617a99783d34491495d912edc0',
 }
 
 MAX_SOURCE_BYTES = 32 * 1024 * 1024
@@ -39,11 +46,11 @@ MAX_IMAGE_BYTES = 20 * 1024 * 1024
 # Deliberately limited to semantic report markup and embedded raster pictures.
 REPORT_TAGS = set(('html head meta title style body main h1 h2 h3 h4 h5 h6 p a '
                    'strong em s del code pre blockquote ul ol li table caption thead tbody '
-                   'tr th td colgroup col div picture source img details summary br hr').split())
+                   'tr th td colgroup col div nav picture source img details summary br hr').split())
 GLOBAL_ATTRIBUTES = {'id', 'class', 'title', 'lang'}
 TAG_ATTRIBUTES = {
     'html': {'data-theme'}, 'meta': {'charset', 'name', 'content'},
-    'a': {'href', 'name'}, 'ol': {'start'}, 'col': {'style'},
+    'a': {'href', 'name', 'aria-label'}, 'nav': {'aria-label'}, 'ol': {'start'}, 'col': {'style'},
     'th': {'style', 'colspan', 'rowspan'}, 'td': {'style', 'colspan', 'rowspan'},
     'img': {'src', 'alt', 'width', 'height', 'loading'},
     'source': {'media', 'srcset', 'type'},

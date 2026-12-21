@@ -43,13 +43,15 @@ Use for authorized Confluence or Grafana Page creation or updates from saved con
 2. Compose the page in the saved report's section order or apply the layout change the
    user requested for that page. For an existing page update, reconcile the saved source
    with its current published revision. Match page navigation to the resulting section
-   order. Preserve heading anchors, findings, proposed actions, caveats and evidence links.
+   order. Put the compact contents after the title and status and before Key Findings.
+   Preserve heading and remediation row anchors, findings, proposed actions, caveats and evidence links.
    Use the saved or explicitly requested incident title as the display title and page heading.
    Keep an incident ID available in its metadata or evidence link when the display title omits it.
    When a saved report combines its ranked remediation and follow-up checks under **Next Steps**,
    keep one section with the same title, ranked row order and follow-up placement. Put retired
    section aliases on the combined section or ranked table where the destination supports them.
-   Verify both the canonical and previously shared landings and report any unavailable alias.
+   Preserve a stable, unique permalink for each remediation in the ranked table. Verify the row,
+   canonical section and previously shared links. Report any unavailable destination.
    Use labels, units, legends and controls to explain native visuals. For requested prose
    edits, remove narration that repeats the visual and retain material interpretation,
    scope limits, citations and accessible text alternatives. Native tables and charts may
