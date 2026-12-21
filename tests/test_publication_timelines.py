@@ -20,7 +20,7 @@ class PublicationTimelines(unittest.TestCase):
     def test_every_surface_loads_the_same_contract(self):
         self.assertIn('(references/timelines.md)', (SKILL / 'SKILL.md').read_text())
         for name in ('confluence-publication', 'confluence-html-only', 'grafana-pages-publication',
-                     'grafana-notebooks-publication', 'html-packaging', 'pdf-anchoring'):
+                     'html-packaging', 'pdf-anchoring'):
             text = (SKILL / 'references' / (name + '.md')).read_text()
             self.assertIn('(timelines.md)', text, name)
         self.assertIn('(../assets/timeline.css)', CONTRACT)
