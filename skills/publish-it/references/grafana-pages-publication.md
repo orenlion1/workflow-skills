@@ -57,6 +57,7 @@ Apply the [timeline contract](timelines.md) to each event sequence and verify th
 ## Contents and supporting sections
 
 Place **In this report** after the report title and status and before **Key Findings**.
+Make **In this report** a disclosure that starts open and lets readers collapse the entire menu.
 Show direct **Key Findings** and **Next Steps** links in the compact contents. Group links
 to supporting sections in collapsed disclosures. Stack the groups and the links in each
 open group vertically. After Next Steps, give each major supporting section its own
