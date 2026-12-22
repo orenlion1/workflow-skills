@@ -57,7 +57,6 @@ def render(accounting, subject=None, scope=None, completed=None, context=None, u
     rows, threads = validate(accounting)
     tokens, window = accounting['usage']['tokens'], accounting['window']
     total = number(tokens['total_tokens'])
-    duration = str(window['elapsed_seconds']) + ' seconds'
     lines = ['### Token usage details', '', 'Total recorded tokens: ' + total,
              'Input tokens: ' + number(tokens['input_tokens']),
              'Output tokens: ' + number(tokens['output_tokens'])]
@@ -66,8 +65,7 @@ def render(accounting, subject=None, scope=None, completed=None, context=None, u
                          ('reasoning_output_tokens', 'Reasoning output (output subset)')):
         if tokens[field] is not None:
             lines.append(title + ': ' + number(tokens[field]))
-    lines.extend(['', 'Report processing duration: ' + duration,
-                  'Observed start: ' + window['from'], 'Report-generation cutoff: ' + window['to'],
+    lines.extend(['', 'Observed start: ' + window['from'], 'Report-generation cutoff: ' + window['to'],
                   'Timezone: explicit UTC offsets in the endpoints', ''])
     if context is not None:
         require(context['task_artifact'] == accounting['task_artifact']
@@ -92,8 +90,7 @@ def render(accounting, subject=None, scope=None, completed=None, context=None, u
         require(all(item is not None for item in (subject, scope, completed)), 'report_metadata_incomplete')
         day = date.fromisoformat(completed)
         subheading = (label(subject) + ' | ' + label(scope) + ' | Investigation completed '
-                      + day.strftime('%B') + ' ' + str(day.day) + ', ' + str(day.year)
-                      + ' | Report processing duration: ' + duration)
+                      + day.strftime('%B') + ' ' + str(day.day) + ', ' + str(day.year))
         if tokens['total_tokens'] is not None:
             subheading += ' | Total recorded tokens: ' + total
         revision = date.fromisoformat(updated) if updated else datetime.now(timezone.utc).date()
