@@ -51,6 +51,8 @@ Use for authorized Confluence or Grafana Page creation or updates from saved con
    Refresh **Last Updated Month D, YYYY** in the header for each publication, replacing
    unavailable token placeholders. Verify against the saved version date in the report
    timezone (default UTC). Retain verified counts, original dates and evidence cutoffs.
+   Remove legacy “Original report took” and “Report processing duration” fields from
+   reports and templates. Preserve incident durations and source timestamps.
    Use a short status line only when it adds current, decision-relevant information. Leave
    dated status history with the evidence that establishes it.
    Preserve heading and remediation row anchors, findings, proposed actions, caveats and evidence links.

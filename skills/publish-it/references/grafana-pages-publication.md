@@ -58,7 +58,7 @@ Apply the [timeline contract](timelines.md) to each event sequence and verify th
 
 For new and updated investigation reports, keep the title and metadata above exactly three
 tabs. Remove the “In this report” menu from the Page, including any copy imported from HTML.
-Preserve the original report date, duration and verified token counts. Omit “Token count
+Preserve the original report date and verified token counts. Omit “Token count
 unavailable” from the header. Show **Last Updated Month D, YYYY** using the publication date
 in the report timezone (UTC if unspecified). Refresh it on every publication and verify it
 against the hosted revision timestamp. Keep the evidence window and accounting cutoff fixed.

@@ -86,6 +86,10 @@ class TokenReportingTests(unittest.TestCase):
         data = fixtures.collector.collect(f.manifest())
         sections = renderer().render(data, 'Example', 'Source scope', '2026-10-16')
         self.assertIn('Total recorded tokens: 110', sections['subheading'])
+        for value in sections.values():
+            self.assertNotIn('Report processing duration', value)
+            self.assertNotIn('Original report took', value)
+        self.assertIn('Report-generation cutoff:', sections['details'])
         self.assertIn('Total recorded tokens: 110', sections['details'])
         self.assertIn('| root | example-model | 110 | 1 |', sections['details'])
         self.assertIn('Cached input (input subset): 50', sections['details'])
