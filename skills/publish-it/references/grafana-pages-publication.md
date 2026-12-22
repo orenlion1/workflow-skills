@@ -93,7 +93,13 @@ header date, absence of duplicate navigation and preservation of charts, links a
 
 <a id="add-heading-permalinks"></a>
 
-Use a stable, unique DOM id for each linkable heading. Preserve existing published ids when
+Give every subsection in all three tabs a stable unique DOM ID and a visible permalink,
+including nested headings, expandable summaries and headings without existing IDs. Place
+the link beside the label, separate from the toggle. Activating or copying it must not
+collapse the section. On direct load expand the target itself and every containing group.
+Inventory all subsection links and verify a one-to-one mapping to their targets. Test a
+copied nested link from each tab in a fresh viewer, including after a tab switch.
+ Preserve existing published ids when
 headings are renamed or reordered. Reserve those ids before assigning any new ones. For new
 headings, use readable slugs and deterministic suffixes for collisions, including headings
 with the same title. Keep a mapping from source fragments to rendered ids and update the
