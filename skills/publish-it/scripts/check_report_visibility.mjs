@@ -49,7 +49,11 @@ export async function checkReportVisibility(plan) {
       if (!visible(control)) throw new Error('Hidden tab: ' + tab);
       control.click();
       await settle();
-      if (control.getAttribute('aria-selected') !== 'true') throw new Error('Inactive tab: ' + tab);
+      // Script-free HTML exports select their panel through a fragment link.
+      const active = control.matches('a[href^="#"]')
+        ? control.hash && control.hash === location.hash
+        : control.getAttribute('aria-selected') === 'true';
+      if (!active) throw new Error('Inactive tab: ' + tab);
     }
     const button = single(toggle);
     if (!visible(button)) throw new Error('Hidden control: ' + toggle);
