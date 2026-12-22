@@ -10,6 +10,14 @@ export async function checkReportVisibility(plan) {
   };
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   if (!Array.isArray(plan) || !plan.length) throw new Error('Missing report visibility plan');
+  const controls = 'details > summary, button[aria-expanded], [role="button"][aria-expanded]';
+  const planned = new Set(plan.map(entry => single(entry.toggle)));
+  const inventory = () => {
+    const actual = [...document.querySelectorAll(controls)];
+    if (planned.size !== plan.length || actual.length !== planned.size ||
+        actual.some(node => !planned.has(node))) throw new Error('Incomplete disclosure coverage');
+  };
+  inventory();
   const results = [];
   for (const {tab, toggle, content} of plan) {
     if (!content?.length || !toggle) throw new Error('Expected a subsection and source content');
@@ -27,6 +35,10 @@ export async function checkReportVisibility(plan) {
     const inspect = () => content.map(({selector, count, text, href}) => {
       if (!Number.isInteger(count) || count < 1) throw new Error('Expected a positive source count');
       const nodes = [...document.querySelectorAll(selector)].filter(visible);
+      const chrome = 'summary, h1, h2, h3, h4, h5, h6, [role="heading"], [aria-expanded]';
+      if (nodes.some(n => n.closest(chrome) || n.querySelector(controls))) {
+        throw new Error('Expected body content, not disclosure controls: ' + selector);
+      }
       if (nodes.length !== count || (text && !nodes.some(n => n.innerText?.includes(text)))
           || (href && !nodes.some(n => n.getAttribute('href') === href))) {
         throw new Error('Visible content mismatch: ' + toggle + ' / ' + selector);
@@ -45,6 +57,7 @@ export async function checkReportVisibility(plan) {
     await settle();
     if (!expanded()) throw new Error('Did not reopen: ' + toggle);
     inspect();
+    inventory();
     results.push({toggle, counts});
   }
   return results;

@@ -22,6 +22,12 @@ exact positive visible count from the source, plus optional text or href. For ex
 ]}]
 ```
 
+Use an isolated report document. Inventory all native summaries and expanded-state buttons,
+including resource trees and controls inside widgets. Require one plan entry per control.
+Count visible body elements only. A summary, heading or wrapper around closed children
+cannot satisfy the check. Exercise default and filtered states with separate complete plans.
+Repeat on the published revision before recording success.
+
 Open parents before testing children. Check first expansion, collapse and reopen. Verify
 keyboard activation, linked arrivals, sibling independence and actual chart pixels separately.
 Scope tab CSS to the tablist and scope filter buttons to their own container. Compare
