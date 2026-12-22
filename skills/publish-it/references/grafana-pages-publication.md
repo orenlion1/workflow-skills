@@ -75,7 +75,7 @@ Use consistent full-width rows, a visible expand indicator, heading semantics an
 keyboard controls. Group the heading with its content through the next peer or higher
 heading. Nest lower-level groups, keeping captions, charts, filters and tables with their
 section. Keep unheaded introductions visible. Start findings and actions expanded and
-evidence sections collapsed. Preserve the reader’s choices across tab switches.
+outer evidence sections collapsed. Preserve the reader’s choices across tab switches.
 Do not double-wrap existing disclosures or put interactive links inside a toggle button.
 Expand all content for print.
 
@@ -88,6 +88,8 @@ A direct link takes precedence over the default tab.
 Inspect all three tabs at narrow and wide widths. Collapse and reopen a subsection under each tab with keyboard and pointer. Check that sibling states and interactive controls survive. Test keyboard switching, a cross-tab citation,
 a copied link into collapsed evidence and a ranked row link in a fresh viewer. Confirm the
 header date, absence of duplicate navigation and preservation of charts, links and caveats.
+
+Apply the [visible content gate](visible-content.md) before and after publication.
 
 ## Add section and remediation permalinks
 

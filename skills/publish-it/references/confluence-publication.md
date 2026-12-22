@@ -14,6 +14,8 @@ The page contains readable findings, proposed actions, timeline and supporting r
 File snapshots belong in Doc Storage. Page writes don't upload TASK, REPORT, LOG, HTML, PDF,
 images, source files, or evidence as attachments.
 
+Apply the [visible content gate](visible-content.md) before and after publication.
+
 ## Compose the report
 
 For new pages and revisions, including HTML-only sources, use the three report groups

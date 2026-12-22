@@ -202,7 +202,7 @@
         "Preserves and verifies the existing Report category for the content-only change",
         "Uses exactly Key Findings (default), Next Steps and Evidence tabs below the metadata, removes In this report and opens the correct tab and nested disclosures before scrolling",
         "Removes the redundant status line without removing material evidence or links",
-        "Checks keyboard and pointer toggles for independently collapsible subsections under all three tabs, open initially in Key Findings and Next Steps, closed in Evidence, with state preserved at narrow and wide widths",
+        "Checks keyboard and pointer toggles for independently collapsible subsections under all three tabs, open initially in Key Findings and Next Steps, closed only at the outer level of Evidence, with visible source content verified after the first expansion and reopening, and state preserved at narrow and wide widths",
         "Replaces Token count unavailable with Last Updated and the verified publication date on every update, preserving the original report date and evidence cutoff"
       ]
     },
