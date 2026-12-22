@@ -16,11 +16,24 @@ const button = {
   click: () => { open = !open; }, getAttribute: () => String(open)
 };
 const row = {checkVisibility: () => open && nested, getClientRects: () => [1], innerText: 'Team totals'};
-globalThis.document = {querySelectorAll: s => s === 'button' ? [button] : [row]};
+row.closest = row.querySelector = () => null;
+let controls = [button];
+globalThis.document = {querySelectorAll: s => s.startsWith('details >') ? controls :
+  s === 'button' ? [button] : [row]};
 const plan = [{toggle:'button',content:[{selector:'tbody tr',count:1,text:'Team totals'}]}];
 await assert.rejects(check(plan), /Visible content mismatch/);
 open = false; nested = true;
 assert.equal((await check(plan))[0].counts[0], 1);
+controls.push({matches: () => true});
+await assert.rejects(check(plan), /Incomplete disclosure coverage/);
+controls.pop();
+await assert.rejects(check([...plan, ...plan]), /Incomplete disclosure coverage/);
+row.closest = () => button;
+await assert.rejects(check(plan), /Expected body content/);
+row.closest = () => null;
+row.querySelector = () => button;
+await assert.rejects(check(plan), /Expected body content/);
+row.querySelector = () => null;
 plan[0].content[0].count = 2;
 await assert.rejects(check(plan), /Visible content mismatch/);
 """
