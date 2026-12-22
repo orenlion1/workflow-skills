@@ -17,13 +17,38 @@ const button = {
 };
 const row = {checkVisibility: () => open && nested, getClientRects: () => [1], innerText: 'Team totals'};
 row.closest = row.querySelector = () => null;
+const tab = {...button, matches: () => true, hash: '#evidence', click() {}};
+globalThis.location = {hash: '#evidence'};
 let controls = [button];
-globalThis.document = {querySelectorAll: s => s.startsWith('details >') ? controls :
-  s === 'button' ? [button] : [row]};
-const plan = [{toggle:'button',content:[{selector:'tbody tr',count:1,text:'Team totals'}]}];
+let offset = 0, wrap = false, missing = false, closedOffset = 0;
+const link = {checkVisibility: () => true, getClientRects: () => [{
+  left: 65 + offset + (open ? 0 : closedOffset), top: wrap ? 40 : 20, bottom: wrap ? 60 : 40
+}]};
+button.closest = () => ({querySelectorAll: () => missing ? [] : [link], matches: () => false});
+globalThis.getComputedStyle = () => ({paddingLeft: '8px'});
+globalThis.document = {createRange: () => ({
+  selectNodeContents() {}, setEndBefore() {},
+  getClientRects: () => [{width: 300, right: 300, top: 0, bottom: 20}, {width: 65, right: 65, top: 20, bottom: 40}]
+}), querySelectorAll: s => s.startsWith('details >') ? controls :
+  s === 'tab' ? [tab] : s === 'button' ? [button] : [row]};
+const plan = [{tab:'tab',toggle:'button',content:[{selector:'tbody tr',count:1,text:'Team totals'}]}];
 await assert.rejects(check(plan), /Visible content mismatch/);
 open = false; nested = true;
 assert.equal((await check(plan))[0].counts[0], 1);
+location.hash = '#other';
+await assert.rejects(check(plan), /Inactive tab/);
+location.hash = tab.hash;
+for (offset of [-3, 465]) await assert.rejects(check(plan), /8px permalink gap/);
+offset = 0;
+wrap = true;
+await assert.rejects(check(plan), /final title line/);
+wrap = false;
+missing = true;
+await assert.rejects(check(plan), /Missing or ambiguous permalink/);
+missing = false;
+closedOffset = 6;
+await assert.rejects(check(plan), /8px permalink gap/);
+closedOffset = 0;
 controls.push({matches: () => true});
 await assert.rejects(check(plan), /Incomplete disclosure coverage/);
 controls.pop();
