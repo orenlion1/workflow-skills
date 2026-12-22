@@ -127,7 +127,11 @@ class TokenReportingTests(unittest.TestCase):
         self.assertNotIn('complete', section)
         f.records.pop(3)
         empty = fixtures.collector.collect(f.manifest())
-        self.assertIn('Total recorded tokens: unavailable', renderer().render(empty)['details'])
+        sections = renderer().render(empty, 'Service', 'Source', '2026-01-01', updated='2026-02-03')
+        self.assertIn('Total recorded tokens: unavailable', sections['details'])
+        self.assertNotIn('unavailable', sections['subheading'])
+        self.assertIn('Investigation completed January 1, 2026', sections['subheading'])
+        self.assertTrue(sections['subheading'].endswith('Last Updated February 3, 2026'))
 
     def test_renderer_rejects_failed_collection_tampered_total_and_duration(self):
         data = fixtures.collector.collect(self.fixture.manifest())

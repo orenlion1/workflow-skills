@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render compact report metadata/details from saved collector accounting JSON."""
 import argparse
-from datetime import date
+from datetime import date, datetime, timezone
 import html
 import json
 from pathlib import Path
@@ -53,12 +53,12 @@ def number(value):
     return 'unavailable' if value is None else str(value)
 
 
-def render(accounting, subject=None, scope=None, completed=None, context=None):
+def render(accounting, subject=None, scope=None, completed=None, context=None, updated=None):
     rows, threads = validate(accounting)
     tokens, window = accounting['usage']['tokens'], accounting['window']
     total = number(tokens['total_tokens'])
     duration = str(window['elapsed_seconds']) + ' seconds'
-    lines = ['## Token usage details', '', 'Total recorded tokens: ' + total,
+    lines = ['### Token usage details', '', 'Total recorded tokens: ' + total,
              'Input tokens: ' + number(tokens['input_tokens']),
              'Output tokens: ' + number(tokens['output_tokens'])]
     for field, title in (('cached_input_tokens', 'Cached input (input subset)'),
@@ -86,12 +86,18 @@ def render(accounting, subject=None, scope=None, completed=None, context=None):
             lines.append('| ' + ' | '.join([label(thread), label(model) if model else 'unavailable',
                          number(aggregate['tokens']['total_tokens']), str(aggregate['record_count'])]) + ' |')
     subheading = None
+    if updated is not None:
+        require(completed is not None, "report_metadata_incomplete")
     if any(item is not None for item in (subject, scope, completed)):
         require(all(item is not None for item in (subject, scope, completed)), 'report_metadata_incomplete')
         day = date.fromisoformat(completed)
         subheading = (label(subject) + ' | ' + label(scope) + ' | Investigation completed '
                       + day.strftime('%B') + ' ' + str(day.day) + ', ' + str(day.year)
-                      + ' | Report processing duration: ' + duration + ' | Total recorded tokens: ' + total)
+                      + ' | Report processing duration: ' + duration)
+        if tokens['total_tokens'] is not None:
+            subheading += ' | Total recorded tokens: ' + total
+        revision = date.fromisoformat(updated) if updated else datetime.now(timezone.utc).date()
+        subheading += f" | Last Updated {revision:%B} {revision.day}, {revision.year}"
     return {'subheading': subheading, 'details': '\n'.join(lines) + '\n'}
 
 
@@ -103,6 +109,7 @@ def main(argv=None):
     parser.add_argument('--subject')
     parser.add_argument('--scope')
     parser.add_argument('--completed', help='Verified investigation completion date (YYYY-MM-DD)')
+    parser.add_argument('--updated', help='Report revision date (YYYY-MM-DD, default today UTC)')
     args = parser.parse_args(argv)
     try:
         path = Path(args.accounting)
@@ -111,7 +118,7 @@ def main(argv=None):
         if args.context_manifest:
             context = collect_context(args.context_manifest)
         sections = render(json.loads(path.read_text(), object_pairs_hook=unique_object),
-                          args.subject, args.scope, args.completed, context)
+                          args.subject, args.scope, args.completed, context, args.updated)
     except EvidenceError as error:
         print(json.dumps({'schema': 'investigation-token-usage-error/v1', 'status': 'failed',
                           'code': error.code}), file=sys.stderr)

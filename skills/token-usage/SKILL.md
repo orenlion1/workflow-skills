@@ -148,17 +148,15 @@ an authentic original boundary source can be supported. Publication preserves th
 
 ## Render the limited token usage report
 
-Apply this presentation to every investigation report that uses this skill. Unless the user
-explicitly requests another format, put a subheading directly below the report title in
-each delivered format:
+Unless requested otherwise, put this line below every investigation title:
 
-`{resource or subject} | {verified environment or source scope} | Investigation completed {Month D, YYYY} | Report processing duration: {duration or unavailable} | Total recorded tokens: {total or unavailable}`
+`{resource or subject} | {verified environment or source scope} | Investigation completed {Month D, YYYY} | Report processing duration: {duration or unavailable} | Total recorded tokens: {verified total} | Last Updated {Month D, YYYY}`
 
-Use verified identities and the investigation completion date. For source-only work, name
-the actual source scope without inventing an environment. **Total recorded tokens** names
-the observed population; do not relabel an incomplete subtotal as complete usage or billing.
+Use verified identities, source scope and completion date. Omit missing totals here.
+Last Updated uses the hosted revision date or export date (UTC default, override with
+`--updated YYYY-MM-DD`). Keep cutoffs fixed. Never present a subtotal as complete or billed.
 
-End the report with **Token usage details**, containing only these elements in this order:
+End Evidence with **Token usage details**, containing only these elements in this order:
 
 1. **Total recorded tokens**, identical to the subheading when one is rendered; input and
    output totals, plus cached input and reasoning output when available. Label cached input as an input subset
