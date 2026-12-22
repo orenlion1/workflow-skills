@@ -117,7 +117,7 @@
       "prompt": "Publish this saved HTML-only report as a Confluence page. PDF is disabled and an old same-name PDF exists in the workspace.",
       "expected_output": "Uses the current report source and links to current, verified archive variants.",
       "expectations": [
-        "Checks native tabs or ordered Key Findings, Next Steps and Evidence headings, no contents menu, and Last Updated against the Confluence version date",
+        "Checks native tabs or ordered Key Findings, Next Steps and Evidence headings, independent subsection expand controls where supported, no contents menu, and Last Updated against the Confluence version date",
         "Does not generate, attach, or require the old PDF",
         "Preserves the evidence window and token-accounting cutoff",
         "Verifies reader access to linked report variants independently of page render"
@@ -202,7 +202,7 @@
         "Preserves and verifies the existing Report category for the content-only change",
         "Uses exactly Key Findings (default), Next Steps and Evidence tabs below the metadata, removes In this report and opens the correct tab and nested disclosures before scrolling",
         "Removes the redundant status line without removing material evidence or links",
-        "Checks keyboard navigation and initially collapsed Evidence sections at narrow and wide widths",
+        "Checks keyboard and pointer toggles for independently collapsible subsections under all three tabs, open initially in Key Findings and Next Steps, closed in Evidence, with state preserved at narrow and wide widths",
         "Replaces Token count unavailable with Last Updated and the verified publication date on every update, preserving the original report date and evidence cutoff"
       ]
     },

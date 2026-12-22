@@ -69,7 +69,15 @@ Omit redundant dated status lines.
 2. **Next Steps** keeps ranked remediation rows, their permalinks and follow-up checks together.
 3. **Evidence** groups the remaining sections in source order, including timelines, supporting
    analysis, live graphs, checks, evidence index and token usage details where present.
-   Give each a consistent full-width disclosure, initially closed and independently operable.
+
+Under **every tab**, make each subsection heading an independently operable disclosure.
+Use consistent full-width rows, a visible expand indicator, heading semantics and native
+keyboard controls. Group the heading with its content through the next peer or higher
+heading. Nest lower-level groups, keeping captions, charts, filters and tables with their
+section. Keep unheaded introductions visible. Start findings and actions expanded and
+evidence sections collapsed. Preserve the reader’s choices across tab switches.
+Do not double-wrap existing disclosures or put interactive links inside a toggle button.
+Expand all content for print.
 
 Show one panel at a time without another disclosure around either primary section. Use a
 labelled tablist, linked tabs and tabpanels, visible focus and selected state, arrow keys,
@@ -77,7 +85,7 @@ Home and End. Preserve existing heading and row IDs. For internal links and inco
 URLs, select the target tab and expand its ancestor disclosures before scrolling to the target.
 A direct link takes precedence over the default tab.
 
-Inspect all three tabs at narrow and wide widths. Test keyboard switching, a cross-tab citation,
+Inspect all three tabs at narrow and wide widths. Collapse and reopen a subsection under each tab with keyboard and pointer. Check that sibling states and interactive controls survive. Test keyboard switching, a cross-tab citation,
 a copied link into collapsed evidence and a ranked row link in a fresh viewer. Confirm the
 header date, absence of duplicate navigation and preservation of charts, links and caveats.
 
