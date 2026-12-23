@@ -586,7 +586,35 @@ class ProfileStoreTests(unittest.TestCase):
         self.assertIn('duplicate Generate PDF', self.fails('load', '--profile', 'example',
                                                         '--task', str(task), '--replace'))
 
+    def test_publish_handoff_defaults_and_overrides(self):
+        with self.template.open('a') as template:
+            template.write('- Hydrate and store on publish: `<enabled or disabled>`\n')
+        key = 'HYDRATE_AND_STORE_ON_PUBLISH'
+        self.ok('ignore', '--settings')
+        self.ok('settings-set', '--group', 'shared', '--field', 'FAN_OUT=enabled')
+        self.ok('set', '--profile', 'one', '--settings', 'shared', '--field', 'REPO=one')
+        task = self.root / 'TASK.md'
+        task.write_text('## Resources\n')
+
+        def resolved():
+            result = self.ok('load', '--profile', 'one', '--task', str(task), '--dry-run')
+            return next(line.split('`')[1] for line in result['resources']
+                        if line.startswith('- Hydrate and store on publish:'))
+
+        self.assertEqual(self.ok('show', '--profile', 'one')['effective_hydrate_and_store_on_publish'],
+                         'enabled')
+        self.assertEqual(resolved(), 'enabled')
+        self.ok('settings-set', '--group', 'shared', '--field', key + '=disabled')
+        self.assertEqual(resolved(), 'disabled')
+        self.assertNotIn(key, self.store.read_text())
+        self.ok('settings-set', '--group', 'default', '--field', key + '=enabled')
+        self.assertEqual(resolved(), 'enabled')
+        task.write_text('## Resources\n- Hydrate and store on publish: `disabled`\n')
+        self.assertEqual(resolved(), 'disabled')
+
     def test_toggle_settings_share_one_enabled_disabled_contract(self):
+        with self.template.open('a') as template:
+            template.write('- Hydrate and store on publish: `<enabled or disabled>`\n')
         self.ignore_and_init()
         schema = {field['field']: field for field in self.ok('schema')['fields']}
         for toggle in TOGGLES:
