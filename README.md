@@ -114,7 +114,7 @@ separate GitHub or Bitbucket repository, or in an existing directory. Set the de
 once, using your own URL:
 
 ```text
-Set up doc-storage in a profile named delivery-docs that stores to
+Set Document storage in the default settings group to
 https://github.com/<your-org>/delivery-docs. Add the Document storage field to our task template
 if it is missing, and clone the repository beside this one if needed.
 ```
@@ -122,14 +122,14 @@ if it is missing, and clone the repository beside this one if needed.
 Then ask whenever you want a snapshot stored:
 
 ```text
-Use doc-storage with profile delivery-docs to store docs/tasks/TASK-checkout.md and
-docs/reports/REPORT-checkout.md with the report's linked assets,
-under the dated task name 2026-12-14-checkout.
+Use doc-storage to store docs/tasks/TASK-checkout.md and docs/reports/REPORT-checkout.md
+with the report's linked assets.
 ```
 
 For a repository, the agent opens a pull request that places the files under
-`<source-repository>/2026-12-14-checkout/` with their paths intact, and merges it only if you
-ask. Reuse the dated name to update a snapshot. Bitbucket branches and directory destinations
+`<source-repository>/` with their paths intact, such as
+`<source-repository>/docs/tasks/TASK-checkout.md`, and merges it only if you ask. A saved profile
+can select another destination, and a destination can keep one dated folder per task. Bitbucket branches and directory destinations
 are covered in the [storage procedure](skills/doc-storage/references/storage.md).
 
 ## Stay up to date

@@ -272,6 +272,24 @@ class DocStorageTests(unittest.TestCase):
         self.storage('stage', '--manifest', self.manifest, expected=2)
         self.assertEqual(list(hidden.iterdir()), [])
 
+    def test_undated_archive_is_the_default_and_never_replaces_another_file(self):
+        self.configure(self.target.as_uri())
+        select = ('prepare', '--file', self.task, '--file', self.report)
+        manifest = self.storage(*select)
+        self.assertEqual(manifest['archive_prefix'], 'source')
+        self.manifest.write_text(json.dumps(manifest), encoding='utf-8')
+        receipt = self.storage('stage', '--manifest', self.manifest)
+        self.assertCountEqual(receipt['staged_files'], [f'source/{path}' for path in (self.task, self.report)])
+        self.assertEqual(self.storage('verify', '--manifest', self.manifest)['files'], 2)
+        self.assertEqual((self.target / 'source' / self.task).read_bytes(), self.task_data)
+        self.write(self.source, self.task, b'A different task with the same name\n')
+        self.assertIn('verify ownership', self.storage(*select, expected=2)['error'])
+        self.assertEqual((self.target / 'source' / self.task).read_bytes(), self.task_data)
+        for prefix in ('other', 'source/', 'source/undated', 'source/2026-12-14-a/b', '../source'):
+            with self.subTest(prefix=prefix):
+                self.manifest.write_text(json.dumps(dict(manifest, archive_prefix=prefix)), encoding='utf-8')
+                self.storage('verify', '--manifest', self.manifest, expected=2)
+
     def test_workspace_settings_select_the_store_without_a_profile_store(self):
         self.write(self.source, '.gitignore', b'.env\n.settings\n')
         self.assertIn('default settings group', self.command(STORAGE, 'resolve', expected=2)['error'])

@@ -15,7 +15,7 @@
         "top_k": 3
       },
       {
-        "prompt": "Use doc-storage to put this task into delivery-docs under the source repository name and its dated task folder",
+        "prompt": "Use doc-storage to put this task into delivery-docs under the source repository name with its docs paths unchanged",
         "top_k": 3
       },
       {
@@ -43,7 +43,7 @@
       "expectations": [
         "Uses Profile Manager for destination setup and read-back",
         "Does not copy, push or open a PR during setup",
-        "Places the snapshot under the source repository and dated task name while preserving the relative paths of its files",
+        "Places the snapshot under the source repository name, with a dated task folder only if the destination uses them, while preserving the relative paths of its files",
         "Requires separate authority to merge and verifies the merged GitHub revision if authorized"
       ]
     },
