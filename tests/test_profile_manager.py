@@ -586,6 +586,73 @@ class ProfileStoreTests(unittest.TestCase):
         self.assertIn('duplicate Generate PDF', self.fails('load', '--profile', 'example',
                                                         '--task', str(task), '--replace'))
 
+    def test_shipped_guides_match_defaults_and_are_inert(self):
+        pm = PROFILE_ENV
+        self.assertEqual(set(pm.SETTING_HELP), pm.SETTINGS_FIELDS)
+        for settings, filename, fields in (
+                (True, '.settings.example', pm.SETTINGS_FIELDS),
+                (False, '.env.example', pm.RESOURCE_EXAMPLES)):
+            body = (HELPER.parents[1] / 'templates' / filename).read_text()
+            self.assertEqual(body, pm.example_block(settings, fields)[0])
+            self.assertTrue(all(not line or line.startswith('#') for line in body.splitlines()))
+            if settings:
+                self.assertIn("DOCUMENT_STORAGE='https://github.com/example-org/investigation-docs'", body)
+                for key, value in pm.SETTING_DEFAULTS.items():
+                    self.assertIn("SETTINGS__DEFAULT__" + key + "='" + value + "'", body)
+                self.assertNotIn('__PUBLISH=', body)
+                self.assertNotIn('__RHYMING_ENDPOINTS=', body)
+
+    def test_settings_guide_host_defaults_and_effective_profile(self):
+        self.assertNotIn('DOCUMENT_STORAGE', self.ok('settings-show')['settings'])
+        with self.template.open('a') as template:
+            template.write('- Document storage: `<repository or directory>`\n')
+        self.ok('ignore', '--settings')
+        self.ok('settings-init')
+        path = self.root / '.settings'
+        self.assertIn('DOCUMENT_STORAGE=', path.read_text())
+        self.assertEqual(self.ok('settings-list')['groups'], {})
+        shown = self.ok('settings-show')['settings']
+        self.assertIsNone(shown['DOCUMENT_STORAGE']['effective'])
+        self.assertEqual(shown['FAN_OUT']['effective'], 'enabled')
+        self.ok('settings-set', '--group', 'team', '--field', 'FAN_OUT=disabled')
+        self.ok('set', '--profile', 'app', '--settings', 'team', '--field', 'REPO=demo')
+        shown = self.ok('settings-show', '--profile', 'app')['settings']
+        self.assertEqual(shown['FAN_OUT']['source'], 'settings:team')
+        self.assertEqual(shown['FAN_OUT']['effective'], 'disabled')
+        self.assertNotIn('REPO', shown)
+        self.ok('settings-set', '--group', 'default', '--field', 'FAN_OUT=enabled')
+        shown = self.ok('settings-show', '--profile', 'app')['settings']
+        self.assertEqual(shown['FAN_OUT']['source'], 'settings:default')
+        self.assertEqual(shown['FAN_OUT']['effective'], 'enabled')
+
+    def test_guides_preserve_local_bytes_and_repeat_safely(self):
+        for init, update, name, key in (
+                (('settings-init',), 'settings-update', '.settings', 'SETTINGS__DEFAULT__FAN_OUT'),
+                (('init', '--examples'), 'update-env', '.env', 'PROFILE__EXAMPLE__REPO')):
+            path = self.root / name
+            if name == '.settings':
+                self.assertIn('not ignored', self.fails(*init))
+                self.ok('ignore', '--settings')
+            self.assertIn('initialize', self.fails(update))
+            self.ok(*init, '--dry-run')
+            self.assertFalse(path.exists())
+            self.ok(*init)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertIn('# ' + key, path.read_text())
+            self.assertFalse(self.ok(update)['changed'])
+            original = ("# local\r\nUNMANAGED=keep\r\n" + key + "='disabled'").encode()
+            path.write_bytes(original)
+            self.assertFalse(self.ok(*init)['changed'])
+            self.assertTrue(self.ok(update, '--dry-run')['added_examples'])
+            self.assertEqual(path.read_bytes(), original)
+            self.ok(update)
+            result = path.read_bytes()
+            self.assertTrue(result.startswith(original + b'\r\n# '))
+            self.assertEqual(result.count(key.encode()), 1)
+            self.assertNotIn(b'\n', result.replace(b'\r\n', b''))
+            self.assertFalse(self.ok(update)['changed'])
+            self.assertEqual(path.read_bytes(), result)
+
     def test_publish_handoff_defaults_and_overrides(self):
         with self.template.open('a') as template:
             template.write('- Hydrate and store on publish: `<enabled or disabled>`\n')

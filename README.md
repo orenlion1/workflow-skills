@@ -77,6 +77,19 @@ Omit `--dry-run` to update the draft. Each load reads the current profiles and s
 historical search destinations that vary by environment, see
 [profile routing](skills/profile-manager/references/profile-store.md#live-selection).
 
+### Discover local configuration
+
+[.env.example](skills/profile-manager/templates/.env.example) shows synthetic resource
+profiles. [.settings.example](skills/profile-manager/templates/.settings.example) shows
+workflow defaults and a synthetic Document Storage URL. All entries are commented out.
+Replace sample values before enabling them. Keep both local stores out of Git.
+
+Ask for `show settings` to see effective values and their sources. Use `init settings`
+or `init .env with examples` for a new store. After an upgrade, `update settings` and
+`update .env examples` append missing comments while preserving existing entries.
+See [Profile Manager commands](skills/profile-manager/references/split-settings.md#example-commands)
+for CLI options and previews.
+
 ## Store documents in another repository
 
 Add the storage field to the Resources section of your host's Profile Manager template:
