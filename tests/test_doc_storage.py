@@ -272,6 +272,24 @@ class DocStorageTests(unittest.TestCase):
         self.storage('stage', '--manifest', self.manifest, expected=2)
         self.assertEqual(list(hidden.iterdir()), [])
 
+    def test_workspace_settings_select_the_store_without_a_profile_store(self):
+        self.write(self.source, '.gitignore', b'.env\n.settings\n')
+        self.assertIn('default settings group', self.command(STORAGE, 'resolve', expected=2)['error'])
+        self.command(PROFILE, 'settings-set', '--group', 'default', '--field',
+                     'DOCUMENT_STORAGE=' + self.target.as_uri())
+        self.assertFalse((self.source / '.env').exists())
+        self.assertEqual(self.command(STORAGE, 'resolve')['root'], str(self.target))
+        # A setting meant for another host and an unreadable profile store do not matter.
+        with (self.source / '.settings').open('a') as settings:
+            settings.write("SETTINGS__DEFAULT__GENERATE_HTML='enabled'\n")
+        self.write(self.source, '.env', b'PROFILE__APP__REPO=not a value\n')
+        manifest = self.command(STORAGE, 'prepare', '--task-name', self.task_name, '--file', self.task)
+        self.manifest.write_text(json.dumps(manifest), encoding='utf-8')
+        self.command(STORAGE, 'stage', '--manifest', self.manifest)
+        self.assertEqual(self.command(STORAGE, 'verify', '--manifest', self.manifest)['files'], 1)
+        self.assertEqual((self.archive / self.task).read_bytes(), self.task_data)
+        self.storage('resolve', expected=2)
+
     def commit(self, git, message, *args):
         git('-c', 'user.name=Archive Fixture', '-c', 'user.email=fixture@example.org',
             'commit', '-m', message, *args)
