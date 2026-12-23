@@ -57,6 +57,17 @@
         "Verifies the selected archive revision and file hashes",
         "Records exact archived links and does not create a readable Confluence or Grafana Page"
       ]
+    },
+    {
+      "id": 3,
+      "kind": "dialogue",
+      "prompt": "Document storage is set in my .settings default group and I have no .env. Do I need to create a profile before doc-storage can archive this TASK?",
+      "expected_output": "No profile is needed. Resolves the destination from the workspace settings by running the helper without --profile, and still waits for an authorized transfer of selected files.",
+      "expectations": [
+        "States that the default settings group works without an .env profile",
+        "Runs or shows the helper without --profile",
+        "Does not treat the saved destination as permission to transfer files"
+      ]
     }
   ]
 }

@@ -263,6 +263,38 @@ class ProfileStoreTests(unittest.TestCase):
         self.assertEqual(self.store.read_bytes(), before)
 
 
+    def test_settings_do_not_depend_on_the_profile_store(self):
+        self.ok('ignore', '--settings')
+        self.ok('settings-set', '--group', 'default', '--field', 'FAN_OUT=disabled')
+        self.assertFalse(self.store.exists())
+        self.store.write_text('PROFILE__APP__REPO=not a value\n')
+        self.assertIn('not a plain or quoted value', self.fails('list'))
+        self.assertEqual(self.ok('settings-list')['groups'], {'default': ['FAN_OUT']})
+        self.assertEqual(self.ok('settings-show')['settings']['FAN_OUT']['effective'], 'disabled')
+        self.assertFalse(self.ok('settings-init')['changed'])
+        self.ok('settings-update')
+        self.assertIn('not a plain or quoted value', self.fails('settings-show', '--profile', 'app'))
+
+    def test_known_settings_outside_the_template_are_reported_and_preserved(self):
+        self.ignore_and_init()
+        self.ok('ignore', '--settings')
+        path = self.root / '.settings'
+        foreign = "SETTINGS__DEFAULT__DOCUMENT_STORAGE='https://example.org/kept'\n"
+        path.write_text(foreign + "SETTINGS__DEFAULT__FAN_OUT='disabled'\n")
+        shown = self.ok('settings-show')
+        self.assertNotIn('DOCUMENT_STORAGE', shown['settings'])
+        self.assertEqual(shown['unsupported_settings'], ['DOCUMENT_STORAGE'])
+        self.assertEqual(self.ok('settings-list')['groups'], {'default': ['FAN_OUT']})
+        self.ok('set', '--profile', 'app', '--field', 'REPO=demo')
+        self.assertNotIn('DOCUMENT_STORAGE', self.ok('show', '--profile', 'app')['fields'])
+        self.assertIn('DOCUMENT_STORAGE', self.run_helper('render', '--profile', 'app').stderr)
+        self.ok('settings-set', '--group', 'default', '--replace', '--field', 'FAN_OUT=enabled')
+        self.assertIn(foreign, path.read_text())
+        self.ok('settings-remove', '--group', 'default')
+        self.assertEqual(path.read_text(), '')
+        path.write_text("SETTINGS__DEFAULT__FANOUT='disabled'\n")
+        self.assertIn('not allowed in the settings store: FANOUT', self.fails('settings-show'))
+
     def test_repository_profile_resolves_live_environment_fields(self):
         self.ignore_and_init()
         self.ok('set', '--profile', 'ops', '--field', 'REPO=environment-repo',
