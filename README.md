@@ -15,11 +15,12 @@ into your coding agent, opened at the root of the repository that will use the s
 Python 3.10+, Git and the GitHub CLI signed in; and
 [Skill Sync](https://github.com/orenlion1/skill-sync#quick-start) carried in the repository.
 
-1. **Adopt the skills you want.** This starter set covers tasks, profiles and handoffs; swap in
-   any names from [Skills](#skills).
+1. **Adopt the skills you want.** Customize this starter set with names from [Skills](#skills).
 
    ```text
-   Use skill-sync to adopt open-edit-close-execute, profile-manager and hydrate-task.
+   Use skill-sync to adopt open-edit-close-execute, profile-manager, hydrate-task,
+   doc-storage, publish-it, release-it, workflow-artifact-naming, aws-mcp, gcx-cli,
+   slack-mcp and token-usage.
    Preview the release before applying, and keep this repository's own configuration.
 
    skill-sync: https://github.com/orenlion1/skill-sync
