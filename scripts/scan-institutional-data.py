@@ -15,7 +15,7 @@ from urllib.parse import unquote, unquote_plus, urlsplit
 
 DEFAULT_POLICY = Path(__file__).resolve().parents[1] / 'security/disclosure-policy.json'
 MAX_BYTES = 2 * 1024 * 1024
-PRIVATE_ROOTS = {'docs', 'logs', 'outputs', 'inputs', '.codegraph', '.venv', '.aws', '.ssh'}
+PRIVATE_ROOTS = {'docs', 'logs', 'outputs', 'inputs', '.codegraph', '.venv', '.aws', '.ssh', '.codegraph-cache'}
 EMAIL = re.compile(r'(?<![\w.+%-])[\w.+%-]+@([\w.-]+\.[A-Za-z]{2,})\b', re.ASCII)
 URL = re.compile(r'https?://[^\s<>"\x27`]+', re.I)
 ACCOUNT = re.compile(r'(?<![\w])\d{12}(?![\w])')
@@ -185,9 +185,9 @@ class Scanner:
         # worktree, which made `rev-list --all HEAD` fail there. Scan the repository that was
         # actually requested.
         environment = {key: value for key, value in os.environ.items()
-                       if key not in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
+                       if key not in (PRIVATE_FINGERPRINTS, 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
                                       'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR')}
-        return subprocess.check_output(['git', '-C', str(self.repository), *args],
+        return subprocess.check_output(['git', '--no-replace-objects', '-C', str(self.repository), *args],
                                        input=input, stderr=subprocess.DEVNULL,
                                        env=environment)
 
@@ -229,7 +229,9 @@ class Scanner:
         parts = PurePosixPath(path).parts
         lowered = [p.casefold() for p in parts]
         if (not parts or lowered[0] in PRIVATE_ROOTS or '__pycache__' in lowered
-                or any(p in {'.env', '.settings'} or p.startswith('.env.') and p != '.env.example'
+                or any(p in {'.env', '.settings', '.secrets', 'private-fingerprints.json'}
+                       or p.startswith(('.env.', '.settings.', '.secrets.'))
+                       and p not in {'.env.example', '.settings.example'}
                        or p.endswith(('.pem', '.key', '.p12', '.pfx', '.pyc', '.pyo', '.bundle'))
                        for p in lowered)):
             self.report('private-path', path)
@@ -240,7 +242,7 @@ class Scanner:
             return
         self.content(oid, path)
 
-    def scan(self, staged):
+    def scan(self, staged, *, summary_only=False):
         if self.git('rev-parse', '--is-shallow-repository').strip() != b'false':
             raise ValueError('complete history required')
         for entry in self.git('ls-files', '--stage', '-z').split(b'\0'):
@@ -268,6 +270,8 @@ class Scanner:
                     self.content(oid)
             for ref in self.git('for-each-ref', '--format=%(objectname) %(objecttype) %(refname)').decode().splitlines():
                 oid, kind, name = ref.split(' ', 2)
+                if name.startswith('refs/replace/'):
+                    self.report('replacement-ref', oid)
                 for rule in content_rules(name, self.policy):
                     self.report(rule, oid)
                 if kind == 'tag':
@@ -276,7 +280,9 @@ class Scanner:
                         self.report('noncommit-ref', oid)
                 elif kind != 'commit':
                     self.report('noncommit-ref', oid)
-        for rule, identity in sorted(self.failures):
+        if self.failures and summary_only:
+            print('Disclosure blocked; run the scan locally for rule names.')
+        for rule, identity in sorted(self.failures) if not summary_only else ():
             print(f'Disclosure blocked: rule={rule} location={identity}; values and paths omitted')
         if not self.failures:
             print('Institutional data scan passed (values and paths are never logged).')
@@ -288,12 +294,13 @@ def main():
     parser.add_argument('--repository', type=Path, default=Path('.'))
     parser.add_argument('--policy', type=Path, default=DEFAULT_POLICY)
     parser.add_argument('--staged', action='store_true', help='Index only; permits an unborn initial commit')
+    parser.add_argument('--summary-only', action='store_true', help='Suppress per-object diagnostics')
     parser.add_argument('--require-private-fingerprints', action='store_true',
                         help=f'Fail closed unless {PRIVATE_FINGERPRINTS} supplies fingerprints')
     args = parser.parse_args()
     try:
         return Scanner(args.repository, load_policy(
-            args.policy, args.require_private_fingerprints)).scan(args.staged)
+            args.policy, args.require_private_fingerprints)).scan(args.staged, summary_only=args.summary_only)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError):
         print('Disclosure scan could not complete: verify Git, complete history, index, and policy; details omitted.',
               file=sys.stderr)
