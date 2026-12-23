@@ -1,0 +1,102 @@
+name: Trusted disclosure
+
+on:
+  workflow_run:
+    workflows: [Security]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  scan:
+    name: Scan candidate as Git data
+    if: >-
+      github.repository_id == '1488915240' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.path == '.github/workflows/security.yml' &&
+      github.event.workflow_run.head_repository.id == github.repository_id &&
+      github.event.workflow_run.event != 'pull_request'
+    environment: disclosure-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      statuses: write
+    env:
+      CANDIDATE_SHA: ${{ github.event.workflow_run.head_sha }}
+      CANDIDATE_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+      CANDIDATE_EVENT: ${{ github.event.workflow_run.event }}
+      CANDIDATE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Check out protected scanner and policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Fetch candidate into a bare repository
+        env:
+          FETCH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          case "$CANDIDATE_EVENT" in
+            merge_group|push|workflow_dispatch) test "$CANDIDATE_REPO" = "$GITHUB_REPOSITORY" ;;
+            *) exit 1 ;;
+          esac
+          candidate="$RUNNER_TEMP/disclosure-candidate.git"
+          git init --quiet --bare "$candidate"
+          auth=$(printf 'x-access-token:%s' "$FETCH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git -C "$candidate" fetch --quiet --no-tags --no-recurse-submodules \
+            "https://github.com/$GITHUB_REPOSITORY.git" "$CANDIDATE_SHA" \
+            '+refs/tags/*:refs/tags/*' >/dev/null 2>&1
+          test "$(git -C "$candidate" cat-file -t "$CANDIDATE_SHA")" = commit
+          git -C "$candidate" update-ref --no-deref HEAD "$CANDIDATE_SHA"
+          if [ -n "$CANDIDATE_BRANCH" ]; then
+            git -C "$candidate" update-ref "refs/candidate/$CANDIDATE_BRANCH" "$CANDIDATE_SHA" 2>/dev/null
+          fi
+
+      - name: Install checksum-pinned Gitleaks 8.30.1
+        run: |
+          set -euo pipefail
+          scanner_dir="$RUNNER_TEMP/gitleaks"
+          mkdir -p "$scanner_dir"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            --output "$scanner_dir/gitleaks.tar.gz"
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' \
+            | (cd "$scanner_dir" && sha256sum --check --strict)
+          tar -xzf "$scanner_dir/gitleaks.tar.gz" -C "$scanner_dir" gitleaks
+          test "$("$scanner_dir/gitleaks" version)" = '8.30.1'
+          echo "$scanner_dir" >> "$GITHUB_PATH"
+
+      # The required Secret scan runs the candidate's own scanner, which a change can weaken.
+      # This runs main's scanner over the candidate's Git objects.
+      - name: Scan bare Git objects for secrets with the protected scanner
+        run: bash scripts/scan-secrets.sh "$RUNNER_TEMP/disclosure-candidate.git"
+
+      - name: Scan bare Git objects with private fingerprints
+        env:
+          DISCLOSURE_PRIVATE_FINGERPRINTS: ${{ secrets.DISCLOSURE_PRIVATE_FINGERPRINTS }}
+        run: |
+          python3 -I scripts/scan-institutional-data.py --require-private-fingerprints --summary-only \
+            --repository "$RUNNER_TEMP/disclosure-candidate.git"
+
+      - name: Report the outcome on the candidate commit
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          state=failure
+          if [ "$JOB_STATUS" = success ]; then
+            state=success
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$CANDIDATE_SHA" \
+            -f context='Trusted institutional data' -f state="$state" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
