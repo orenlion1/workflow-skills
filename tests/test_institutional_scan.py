@@ -42,3 +42,20 @@ class MatchingTests(unittest.TestCase):
         for options in ({'match': 'unknown'}, {'match': None}, {'mode': 'token'}):
             with self.assertRaises(ValueError):
                 load(fingerprint('xyz', **options))
+
+
+class HomePathTests(unittest.TestCase):
+    def rules(self, text):
+        return SCAN['content_rules'](text, load(fingerprint('xyz', match='token')))
+
+    def test_home_paths_that_name_a_user_are_blocked(self):
+        user = 'real' + 'name'
+        for text in (f'/Users/{user}/dev', f'cd /home/{user}', f'file:///Users/{user}/a.md',
+                     f'C:\\Users\\{user}\\dev', json.dumps(f'C:\\Users\\{user}')):
+            self.assertIn('home-path', self.rules(text), text)
+
+    def test_placeholder_home_paths_and_url_paths_pass(self):
+        for text in ('/Users/example-user/dev', 'See /home/person.', '/home/runner/work', '/Users/Shared/data',
+                     '/Users/<name>', '/home/$USER', '$HOME/dev', 'https://example.org/home/page',
+                     'https://example.org/Users/page', 'src/home/page.md'):
+            self.assertNotIn('home-path', self.rules(text), text)

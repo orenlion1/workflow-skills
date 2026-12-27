@@ -67,7 +67,7 @@ globalThis.fetch = async (url, options) => {
 
 
 class RovoAuthTests(unittest.TestCase):
-    def run_cli(self, url, source='bearer', extra=(), extra_env=None):
+    def run_cli(self, url, source='bearer', extra=(), extra_env=None, command=('resources',)):
         env = {'PATH': os.environ['PATH'], 'HOME': '/audit/nonexistent', 'AUDIT_URL': url}
         env.update(extra_env or {})
         if source == 'bearer':
@@ -81,7 +81,7 @@ class RovoAuthTests(unittest.TestCase):
         config = '/audit/config.json' if source == 'config' else '/audit/nonexistent.json'
         return subprocess.run(
             ['node', '--import', 'data:text/javascript,' + quote(PRELOAD, safe=''),
-             str(SCRIPT), 'resources', '--url', url, '--mcp-config', config, *extra],
+             str(SCRIPT), *command, '--url', url, '--mcp-config', config, *extra],
             env=env, capture_output=True, text=True, timeout=10)
 
     def test_untrusted_destinations_are_rejected_before_credentials_or_network(self):
@@ -98,6 +98,20 @@ class RovoAuthTests(unittest.TestCase):
                     self.assertNotIn('NETWORK_REACHED', result.stdout)
                     self.assertNotIn('CREDENTIAL_READ', result.stdout)
                     self.assertNotIn(FIXTURE, result.stdout + result.stderr)
+
+    def test_call_tool_needs_an_explicit_opt_in_before_a_tool_that_may_write(self):
+        for tool in ('executeWrite', 'executeDestructive', 'createJiraIssue', 'newTool', 'getter', 'search-delete'):
+            with self.subTest(tool=tool):
+                refused = self.run_cli(OFFICIAL, source='config', command=('call-tool', tool, '{}'))
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn('--allow-write', refused.stderr)
+                self.assertNotIn('CREDENTIAL_READ', refused.stdout)
+                self.assertNotIn('NETWORK_REACHED', refused.stdout)
+                for command in (('call-tool', tool, '{}', '--allow-write'), ('call-tool', '--allow-write', tool, '{}')):
+                    self.assertEqual(self.run_cli(OFFICIAL, command=command).returncode, 0)
+        for tool in ('discover', 'executeRead', 'getJiraIssue', 'searchConfluence', 'lookupJiraAccountId'):
+            with self.subTest(tool=tool):
+                self.assertEqual(self.run_cli(OFFICIAL, command=('call-tool', tool, '{}')).returncode, 0)
 
     def test_invalid_destination_is_rejected_before_loading_env_file(self):
         result = self.run_cli('https://audit.invalid/mcp', 'keychain', ('--env', '/audit/env'))

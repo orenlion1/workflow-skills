@@ -24,6 +24,9 @@ Enable the pre-push hook in each clone, so commits are scanned before they reach
 git config --local core.hooksPath .githooks
 ```
 
+The scans block home directory paths that name a person, except placeholder accounts. Leave agent
+session links out of commits and GitHub text; the GitHub text scan blocks them.
+
 [Trusted disclosure](.github/workflows/trusted-disclosure.yml) reruns `main`'s scanners over
 every pushed branch and tag, with the private fingerprints held in the protected
 `disclosure-scan` environment. A change therefore cannot pass by weakening its own scanner.

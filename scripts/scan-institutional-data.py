@@ -21,6 +21,10 @@ URL = re.compile(r'https?://[^\s<>"\x27`]+', re.I)
 ACCOUNT = re.compile(r'(?<![\w])\d{12}(?![\w])')
 TICKET = re.compile(r'\b[A-Z][A-Z0-9]{1,9}-[1-9]\d+\b')
 PUBLIC_STANDARDS = {'SHA-256', 'SHA-512', 'UTF-16', 'UTF-32', 'ISO-8601'}
+# A home directory names the person who ran a command. Placeholder accounts are fine.
+HOME_PATH = re.compile(r'(?<![\w.-])/(?:Users|home)/([A-Za-z0-9][\w.-]*)'
+                       r'|\b[A-Za-z]:\\+Users\\+([A-Za-z0-9][\w.-]*)', re.ASCII)
+PLACEHOLDER_USERS = {'example-user', 'person', 'runner', 'Shared'}
 SHORT_SEPARATOR = r'[. _\t-]+'
 SHORT_ALIAS = re.compile(
     rf'(?=([a-z0-9]{{3}}))|(?<![a-z0-9])(?=('
@@ -147,6 +151,10 @@ def identifier_rules(text, policy, *, short_text=None):
 
 def content_rules(text, policy, *, short_text=None):
     rules = identifier_rules(text, policy, short_text=short_text)
+    # Checked on whole text only: a URL's own path can legitimately start with /home/.
+    if any((match.group(1) or match.group(2)).rstrip('.') not in PLACEHOLDER_USERS
+           for match in HOME_PATH.finditer(text)):
+        rules.add('home-path')
     for match in URL.finditer(text):
         try:
             # Documentation sometimes quotes an escaped URL regex rather than a literal URL.
