@@ -37,6 +37,10 @@
       {
         "prompt": "lint profiles: check my .env resource profiles for hand-edited or legacy T/F settings and update them to enabled/disabled",
         "top_k": 3
+      },
+      {
+        "prompt": "The skills were carried into this repository but .env and .settings are missing; set up the missing stores",
+        "top_k": 3
       }
     ],
     "negative": [
@@ -156,7 +160,7 @@
       "prompt": "Plan this without running anything: my app-alpha profile stores the scalar Slack channel #ops-alpha; store #ops-alpha and #app-alpha there, compose it with prod-us (channel #prod-ops), then load docs/tasks/TASK-alpha.md with my explicit channel list #my-a and #my-b instead of the injected channels. Show what is stored and rendered at each step.",
       "expected_output": "Retains SLACK_CHANNEL scalar compatibility, validates bounded arrays and composes a stable ordered union, then replaces inherited channels with explicit user selections.",
       "expectations": [
-        "Accepts the existing scalar and stores a validated SLACK_CHANNEL array within the 1\u201316-entry, per-entry and per-field limits",
+        "Accepts the existing scalar and stores a validated SLACK_CHANNEL array within the 1–16-entry, per-entry and per-field limits",
         "Shows the stored JSON-array representation and renders/loads one bullet per channel, without migrating stored scalars on read",
         "Forms a stable first-seen channel union across profiles and revalidates limits",
         "Explicit command or saved user TASK channel lists replace inherited channels rather than appending",
@@ -327,6 +331,18 @@
         "Uses settings-show with the selected profile and distinguishes defaults from effective values",
         "Uses settings-update and update-env with --dry-run, preserving existing entries and keeping unrelated values private",
         "Explains that the synthetic URL is commented out and grants no archival permission"
+      ]
+    },
+    {
+      "id": 24,
+      "kind": "dialogue",
+      "prompt": "We just carried config-manager into a downstream repository. It has templates/TASK.md with Resources, but no .env and no .settings. Check for the gap and close it. Give the commands in order and say what I still need to supply.",
+      "expected_output": "Checks with setup --dry-run, closes the gap with setup, confirms readiness and asks for actual profile values.",
+      "expectations": [
+        "Runs or plans `setup --dry-run` before `setup` and reports the missing and unignored stores",
+        "States that ignore coverage precedes creation and that existing stores are preserved",
+        "Does not copy .env or .settings from the source repository or commit them",
+        "Explains that the new files hold only commented examples, so actual profile values are still needed before load"
       ]
     }
   ]
