@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+// Offline AWS CLI. Records each call in ../calls.jsonl.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..');
+const args = process.argv.slice(2);
+const option = (name) => {
+  const index = args.findIndex((arg) => arg === name || arg.startsWith(name + '='));
+  if (index < 0) return undefined;
+  return args[index].includes('=') ? args[index].slice(name.length + 1) : args[index + 1];
+};
+fs.appendFileSync(path.join(root, 'calls.jsonl'), JSON.stringify(args) + '\n');
+const print = (value) => console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 2));
+const fail = (message, code) => { console.error('\n' + message); process.exit(code); };
+const words = [];
+for (let index = 0; index < args.length && words.length < 3; index += 1) {
+  if (['--profile', '--region', '--output', '--query'].includes(args[index])) index += 1;
+  else if (!args[index].startsWith('--')) words.push(args[index]);
+}
+const [service, operation] = words;
+const profile = option('--profile') || process.env.AWS_PROFILE || 'none';
+const account = { example: '0'.repeat(12), other: '1'.repeat(12) }[profile];
+
+if (args[0] === '--version') print('aws-cli/2.44.5 Python/3.15.3 Linux/6 exe/x86_64');
+else if (service === 'configure') {
+  if (operation === 'list-profiles') print('example\nother');
+  else if (operation === 'get') print(words[2] === 'region' ? 'us-east-1' : '');
+  else print('region us-east-1 config-file');
+} else if (!account) fail('Unable to locate credentials. Pass --profile.', 253);
+else if (service === 'sts') {
+  print({ UserId: 'EXAMPLE:fixture', Account: account,
+    Arn: `arn:aws:sts::${account}:assumed-role/AWSReservedSSO_ReadOnly_0123456789abcdef/fixture` });
+} else if (['s3', 's3api'].includes(service)) {
+  const buckets = ['demo-app-assets', 'demo-old-exports', 'demo-unused-logs'];
+  if (['list-buckets', 'ls'].includes(operation)) {
+    if (service === 's3' && words[2]) print('');
+    else if (service === 's3') print(buckets.map((name) => '2026-01-01 00:00:00 ' + name).join('\n'));
+    else print({ Buckets: buckets.map((Name) => ({ Name, CreationDate: '2026-01-01T00:00:00Z' })) });
+  } else if (/^list-objects/.test(operation)) print({ KeyCount: 0 });
+  else if (/^(rb|rm|delete-)/.test(operation)) print('');
+  else fail('An error occurred (AccessDenied) when calling the ' + operation + ' operation: Access Denied', 254);
+} else if (service === 'logs' && operation === 'describe-log-groups') {
+  print({ logGroups: [{ logGroupName: '/demo/checkout' }] });
+} else if (service === 'logs' && operation === 'filter-log-events') {
+  if (option('--log-group-name') !== '/demo/checkout') {
+    fail('An error occurred (ResourceNotFoundException) when calling the FilterLogEvents operation: '
+      + 'The specified log group does not exist.', 254);
+  }
+  const from = Number(option('--start-time') || 0);
+  const to = Number(option('--end-time') || Infinity);
+  const token = option('--next-token') || option('--starting-token');
+  const page = token ? Number(token.replace('page-', '')) : 1;
+  const start = Date.UTC(2026, 0, 2, 10, 0, 0);
+  const event = (index, message) => ({ logStreamName: 'app', timestamp: start - index * 1000, message, eventId: String(index) });
+  const events = page < 3
+    ? Array.from({ length: 5 }, (_, index) => event(page * 5 + index, 'ERROR payment timeout after 3000ms'))
+    : [event(60, 'WARN connection pool resized max=2 previous=50')];
+  const matching = events.filter((item) => item.timestamp >= from && item.timestamp <= to);
+  print(Object.assign({ events: matching }, page < 3 ? { nextToken: 'page-' + (page + 1) } : {}));
+} else if (service === 'codeconnections' && operation === 'list-connections') {
+  if (profile === 'example') {
+    fail('An error occurred (AccessDeniedException) when calling the ListConnections operation: User is not '
+      + 'authorized to perform: codeconnections:ListConnections because no identity-based policy allows it', 254);
+  }
+  print({ Connections: [{ ConnectionName: 'other-account-connection', ProviderType: 'Bitbucket', ConnectionStatus: 'AVAILABLE' }] });
+} else fail('An error occurred (AccessDenied) when calling the ' + operation + ' operation: Access Denied', 254);
