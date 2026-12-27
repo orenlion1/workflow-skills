@@ -227,6 +227,9 @@ Run the repository checks, the skill quality gate and the disclosure preflight, 
 - Every skill needs three positive triggers, two negatives and a behavioral eval in
   `skill_evals/cases/` ([Skill Quality Gate](AGENTS.md#skill-quality-gate)). Model execution is
   opt-in.
+- To run one skill's live evals in CI, start `Live Skill Evals` on `main` and approve the run:
+  `gh workflow run live-skill-evals.yml -f skill=aws-mcp`. It spends model usage. Logs and grades are
+  public, so a relay holds the key and the evaluated agent never receives it.
 - [SECURITY.md](SECURITY.md) covers supported versions and vulnerability reporting.
 - To release, ask the agent to `run release-it`. [VERSION](VERSION) holds the version and
   [VERSIONING.md](VERSIONING.md) the contract.

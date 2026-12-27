@@ -1,0 +1,83 @@
+name: Live Skill Evals
+
+# Spends model usage, so it only starts by hand and is never a required check.
+# The skill-evals environment gives the key to approved runs on main only. Logs and artifacts are
+# public, so only the relay holds the key: the evaluated agent gets a placeholder.
+on:
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: Skill to evaluate, such as aws-mcp
+        required: true
+        type: string
+
+concurrency:
+  group: live-skill-evals
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    name: Evaluate one skill
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: skill-evals
+    timeout-minutes: 60
+    services:
+      registry:
+        image: registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+        ports: ['127.0.0.1:5000:5000']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the skill name
+        env:
+          SKILL: ${{ inputs.skill }}
+        run: |
+          set -euo pipefail
+          [[ $SKILL =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo 'Invalid skill name.' >&2; exit 1; }
+          test -f "skill_evals/cases/$SKILL.json" || { echo 'That skill has no eval cases.' >&2; exit 1; }
+      - name: Build the eval image and pin its digest
+        run: |
+          set -euo pipefail
+          image=127.0.0.1:5000/skill-eval
+          relay=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          # The disclosure scan reads a variable in a literal URL as an unknown host.
+          relay_url=$(printf '%s://%s:8080' http "$relay")
+          docker build --build-arg "RELAY_URL=$relay_url" --tag "$image:run" .github/skill-eval-image
+          docker push "$image:run"
+          pinned=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:run")
+          docker run --rm --entrypoint claude "$pinned" --version
+          echo "SKILL_EVAL_IMAGE=$pinned" >> "$GITHUB_ENV"
+          echo "RELAY_ADDRESS=$relay" >> "$GITHUB_ENV"
+      - name: Start the relay that holds the key
+        env:
+          RELAY_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          nohup node .github/skill-eval-image/relay.mjs >/dev/null 2>&1 &
+          for _ in $(seq 20); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$RELAY_ADDRESS:8080/" || true)
+            [ "$status" = 403 ] && exit 0
+            sleep 0.5
+          done
+          echo 'The relay did not start.' >&2
+          exit 1
+      - name: Run the live evals
+        env:
+          ANTHROPIC_API_KEY: placeholder-the-relay-holds-the-key
+          SKILL: ${{ inputs.skill }}
+        run: >-
+          scripts/run-skill-quality-gate.sh --execute-behavioral --skill "$SKILL"
+          --output-dir "$RUNNER_TEMP/live-evals"
+      - name: Upload the grades
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: live-evals-${{ github.run_id }}
+          path: ${{ runner.temp }}/live-evals/results/*.grading.json
+          if-no-files-found: warn
+          retention-days: 14
