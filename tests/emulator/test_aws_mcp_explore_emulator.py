@@ -61,10 +61,8 @@ class ExplorerEmulatorTests(unittest.TestCase):
             time.sleep(0.2)
         cls.environment = dict(
             base, AWS_CONFIG_FILE=str(cls.root / "config"), AWS_CA_BUNDLE=str(home / "ca.pem"),
-            AWS_SHARED_CREDENTIALS_FILE=str(cls.root / "credentials"), AWS_EC2_METADATA_DISABLED="true")
-        with patch.dict(os.environ, dict(
-                cls.environment, AWS_CONFIG_FILE=str(home / "config"),
-                AWS_SHARED_CREDENTIALS_FILE=str(home / "emulator_credentials")), clear=True):
+            AWS_SHARED_CREDENTIALS_FILE=str(home / "emulator_credentials"), AWS_EC2_METADATA_DISABLED="true")
+        with patch.dict(os.environ, dict(cls.environment, AWS_CONFIG_FILE=str(home / "config")), clear=True):
             cls.seed()
         (cls.root / "TASK.md").write_text(
             "## Resources\n- AWS account: `emulated`\n- AWS region: `" + REGION + "`\n")
@@ -82,12 +80,9 @@ class ExplorerEmulatorTests(unittest.TestCase):
             "Principal": {"AWS": sts.get_caller_identity()["Arn"]}}]}
         role = iam.create_role(RoleName=SSO_ROLE, AssumeRolePolicyDocument=json.dumps(trust))
         iam.attach_role_policy(RoleName=SSO_ROLE, PolicyArn="arn:aws:iam::aws:policy/AdministratorAccess")
-        session = sts.assume_role(RoleArn=role["Role"]["Arn"], RoleSessionName="user")["Credentials"]
-        (cls.root / "credentials").write_text(
-            "[emulated]\naws_access_key_id=" + session["AccessKeyId"] + "\naws_secret_access_key="
-            + session["SecretAccessKey"] + "\naws_session_token=" + session["SessionToken"] + "\n")
         (cls.root / "config").write_text(
-            "[profile emulated]\nregion=" + REGION + "\nendpoint_url=" + cls.url + "\n")
+            "[profile emulated]\nregion=" + REGION + "\nendpoint_url=" + cls.url + "\nrole_arn="
+            + role["Role"]["Arn"] + "\nrole_session_name=user\nsource_profile=default\n")
         cls.ecr.create_repository(repositoryName="app")
         cls.logs.create_log_group(logGroupName="/app")
         cls.logs.create_log_stream(logGroupName="/app", logStreamName="stream")
