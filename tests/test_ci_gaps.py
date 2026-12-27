@@ -60,13 +60,16 @@ class CoverageGapTests(unittest.TestCase):
         self.assertEqual(versions.count(minimum_python()), 1)
         self.assertEqual(len(set(versions)), 2, versions)
 
-    def test_stated_minimum_python_is_the_version_ci_runs(self):
-        stated = {}
-        for path in subprocess.check_output(["git", "ls-files", "*.md", "*.py"], cwd=ROOT, text=True).split():
-            if path not in carried_files():
-                for version in re.findall(r"Python\s+(3\.\d+)(?:\+|\s+or\s+newer)", (ROOT / path).read_text()):
-                    stated.setdefault(version, set()).add(path)
-        self.assertEqual(set(stated), {minimum_python()}, stated)
+    def test_each_skill_with_python_states_the_minimum_ci_runs(self):
+        expected = f'compatibility: "Requires Python {minimum_python()}+"'
+        skills = {ROOT.joinpath(*path.parts[:2], "SKILL.md") for path in owned_scripts()
+                  if path.suffix == ".py" and path.parts[0] == "skills"}
+        self.assertTrue(skills)
+        for skill in sorted(skills):
+            with self.subTest(skill=skill.parent.name):
+                header = skill.read_text().split("\n---\n", 1)[0]
+                self.assertEqual(re.findall(r"^compatibility:.*$", header, re.M), [expected])
+        self.assertIn(f"Python {minimum_python()}+", (ROOT / "README.md").read_text())
 
 
 if __name__ == "__main__":

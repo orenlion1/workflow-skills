@@ -1,6 +1,7 @@
 ---
 name: aws-mcp
 description: "Authenticate a supplied AWS profile, including browser sign-in, verify AWS MCP access, and investigate root causes with scoped read-only AWS queries. Use when handling AWS MCP connectivity, expired sessions, or read-only AWS troubleshooting."
+compatibility: "Requires Python 3.11+"
 ---
 
 # AWS MCP Authentication and Investigation

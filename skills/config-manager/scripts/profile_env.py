@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local .env resource-profile store whose schema comes from the TASK template (Python 3.11+)."""
+"""Local .env resource-profile store whose schema comes from the TASK template."""
 import argparse
 from contextlib import contextmanager
 import fcntl

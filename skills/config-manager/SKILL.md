@@ -1,6 +1,7 @@
 ---
 name: config-manager
 description: "Manage local .env profiles and .settings. Set up stores missing after adoption. Show, init or update settings. Create, inspect, compose, lint and remove profiles, derive the profile schema from the TASK template, and load a profile into a task's Resources. Use when managing .env profiles or their ignore rules, storing repositories, Slack channels, publish destinations or settings, composing environment and application profiles, or loading task Resources. Credentials stay in their own stores."
+compatibility: "Requires Python 3.11+"
 ---
 
 # Config Manager
@@ -22,7 +23,7 @@ end-to-end run is in [profile-composition-example.md](references/profile-composi
   A template change changes the schema on the next command; an undeclared field is rejected.
   Verify the derived schema before trusting a stored profile. See
   [schema derivation](references/profile-store.md#schema-derivation).
-- **Helper.** The bundled Python 3.11+ [helper](scripts/profile_env.py) uses only the standard
+- **Helper.** The bundled Python [helper](scripts/profile_env.py) uses only the standard
   library and works from any copied skill location with an explicit repository root. Every
   write supports `--dry-run`, reports what it changed, and reads the result back. Resolve paths
   for saved supporting artifacts through
@@ -271,7 +272,7 @@ credential or authorization. Old profiles need no change.
   request later; `grafana-assistant-conversations` keeps list/get reads of existing history.
   Profile operations do not send prompts.
 - The host selects the historical-search workflow to dispatch these endpoints. Profile management never starts a history search.
-- Configuring endpoints needs only the Python 3.11+ standard library and Git, no integration
+- Configuring endpoints needs only the Python standard library and Git, no integration
   connection. Executing them needs the integrations their kinds select; authentication belongs
   to those integrations, and a dependency absent during execution is reported per endpoint.
 
