@@ -94,6 +94,21 @@ class ExplorerTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=option):
                 explorer.command("aws eks list-clusters " + option, "eu-central-1")
 
+    def test_server_environment_ignores_configured_endpoints(self):
+        """A shared config file can set endpoint_url, which could forge identity and evidence."""
+        environment = explorer.server_environment(
+            "example", "eu-central-1", {"HOME": "/home/example-user", "AWS_CONFIG_FILE": "/tmp/config", "OTHER": "x"})
+        self.assertEqual(environment["AWS_IGNORE_CONFIGURED_ENDPOINT_URLS"], "true")
+        self.assertEqual(environment["READ_OPERATIONS_ONLY"], "true")
+        self.assertEqual(environment["AWS_CONFIG_FILE"], "/tmp/config")
+        self.assertNotIn("OTHER", environment)
+
+    def test_server_environment_refuses_ambient_overrides(self):
+        for key in ("AWS_ACCESS_KEY_ID", "AWS_SESSION_TOKEN", "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_STS",
+                    "AWS_MCP_PROXY_PROFILES"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "override"):
+                explorer.server_environment("example", "eu-central-1", {key: "value"})
+
 
 if __name__ == "__main__":
     unittest.main()

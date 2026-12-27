@@ -91,6 +91,25 @@ def failed_read(data):
                or record["response"].get("status_code") != 200 for record in records)
 
 
+def server_environment(profile, region, environ):
+    """Build the child server's environment; refuse or ignore anything that redirects it."""
+    for key in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+                "AWS_ENDPOINT_URL", "AWS_MCP_PROXY_PROFILES"):
+        if key in environ:
+            raise ValueError("resolve credential/endpoint override before running: " + key)
+    if any(key.startswith("AWS_ENDPOINT_URL_") for key in environ):
+        raise ValueError("resolve service endpoint override before running")
+    baseline = {key: environ[key] for key in ("HOME", "PATH", "LANG", "TMPDIR",
+                "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CA_BUNDLE") if key in environ}
+    # The shared config file can also set endpoint_url. Without the ignore flag, that endpoint
+    # could answer the identity check and every read, and its answers would look like AWS evidence.
+    return dict(baseline, AWS_API_MCP_PROFILE_NAME=profile, AWS_PROFILE=profile,
+                AWS_REGION=region, AWS_DEFAULT_REGION=region,
+                READ_OPERATIONS_ONLY="true", AWS_API_MCP_TELEMETRY="false",
+                AWS_IGNORE_CONFIGURED_ENDPOINT_URLS="true",
+                AWS_PAGER="", FASTMCP_LOG_LEVEL="ERROR")
+
+
 async def run(args):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
@@ -103,18 +122,7 @@ async def run(args):
     commands = [command(c, args.region) for c in requested_commands]
     # Always verify server identity before executing the supplied discovery plan.
     identity = command("aws sts get-caller-identity", args.region)
-    baseline = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "TMPDIR",
-                "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CA_BUNDLE") if key in os.environ}
-    env = dict(baseline, AWS_API_MCP_PROFILE_NAME=args.profile, AWS_PROFILE=args.profile,
-               AWS_REGION=args.region, AWS_DEFAULT_REGION=args.region,
-               READ_OPERATIONS_ONLY="true", AWS_API_MCP_TELEMETRY="false",
-               AWS_PAGER="", FASTMCP_LOG_LEVEL="ERROR")
-    for key in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
-                "AWS_ENDPOINT_URL", "AWS_MCP_PROXY_PROFILES"):
-        if key in os.environ:
-            raise ValueError("resolve credential/endpoint override before running: " + key)
-    if any(key.startswith("AWS_ENDPOINT_URL_") for key in os.environ):
-        raise ValueError("resolve service endpoint override before running")
+    env = server_environment(args.profile, args.region, os.environ)
     receipt = {"started_at": datetime.now(timezone.utc).isoformat(), "profile": args.profile,
                "region": args.region, "server_package": SERVER, "read_operations_only": True,
                "requested_commands": requested_commands, "results": [], "failed_reads": []}
