@@ -18,7 +18,7 @@ Python 3.10+, Git and the GitHub CLI signed in; and
 1. **Adopt the skills you want.** Customize this starter set with names from [Skills](#skills).
 
    ```text
-   Use skill-sync to adopt open-edit-close-execute, profile-manager, hydrate-task,
+   Use skill-sync to adopt open-edit-close-execute, config-manager, hydrate-task,
    doc-storage, publish-it, release-it, workflow-artifact-naming, aws-mcp, gcx-cli,
    slack-mcp and token-usage.
    Preview the release before applying, and keep this repository's own configuration.
@@ -60,7 +60,7 @@ Python 3.10+, Git and the GitHub CLI signed in; and
 | To | Ask the agent | Skill |
 | --- | --- | --- |
 | Edit a task, then run it | `open task docs/tasks/TASK.md` | [Open/Edit/Close/Execute](skills/open-edit-close-execute/SKILL.md) |
-| Fill in a task's resources | `load profile: prod-us, app-alpha` | [Profile Manager](skills/profile-manager/SKILL.md) |
+| Fill in a task's resources | `load profile: prod-us, app-alpha` | [Config Manager](skills/config-manager/SKILL.md) |
 | Prepare a handoff | `hydrate task docs/tasks/TASK.md` | [Hydrate Task](skills/hydrate-task/SKILL.md) |
 | Publish a report as a page | `publish it: docs/reports/REPORT-checkout.md to <page URL>` | [Publish It](skills/publish-it/SKILL.md) |
 | Archive a task and its report | `use doc-storage with profile delivery-docs to store this task and its report` | [Doc Storage](skills/doc-storage/SKILL.md) |
@@ -78,12 +78,12 @@ Doc Storage unless you disable it.
 
 ### Set up profiles
 
-[Profile Manager](skills/profile-manager/SKILL.md) takes its fields from the `## Resources`
+[Config Manager](skills/config-manager/SKILL.md) takes its fields from the `## Resources`
 section of your repository's task template, `templates/TASK.md` by default. To check the
 template and see the available fields, ask:
 
 ```text
-Set up profile-manager with this repository's task template and show me the available fields.
+Set up config-manager with this repository's task template and show me the available fields.
 ```
 
 Settings live in two local files, which the agent creates and keeps out of Git:
@@ -102,11 +102,11 @@ set fan-out to disabled for every profile
 ```
 
 A value in the task wins over a workspace setting, which wins over a profile. Keep credentials
-in each integration's own store; Profile Manager refuses them. For destinations that depend on
+in each integration's own store; Config Manager refuses them. For destinations that depend on
 both environment and application, see
-[profile routing](skills/profile-manager/references/profile-store.md#live-selection). To share
+[profile routing](skills/config-manager/references/profile-store.md#live-selection). To share
 defaults among only some profiles, see
-[settings groups](skills/profile-manager/references/split-settings.md#select-and-edit-a-group).
+[settings groups](skills/config-manager/references/split-settings.md#select-and-edit-a-group).
 
 ### Store documents in another repository
 
@@ -156,16 +156,20 @@ and update together.
    declared in the lock, each with its path and reason, are preserved; review them when
    upstream changes.
 
+Config Manager was named Profile Manager (`profile-manager`). [`skill-sync-renames.json`](skill-sync-renames.json)
+records the rename, so a Skill Sync release with rename support moves a carried copy on the next
+update. Older Skill Sync releases stop without changing files.
+
 ## Skills
 
-Every skill is an independent package; Doc Storage also brings Profile Manager.
+Every skill is an independent package; Doc Storage also brings Config Manager.
 
 **Workflow**
 
 | Skill | What it does | Your repository supplies |
 | --- | --- | --- |
 | [Open/Edit/Close/Execute](skills/open-edit-close-execute/SKILL.md) | Opens a file, waits for you to close it, then carries out what you saved | The input file and any checks |
-| [Profile Manager](skills/profile-manager/SKILL.md) | Saves named resources and loads them into tasks | A Resources template; optional `profile-manager.json` |
+| [Config Manager](skills/config-manager/SKILL.md) | Saves named resources and loads them into tasks | A Resources template; optional `config-manager.json` |
 | [Hydrate Task](skills/hydrate-task/SKILL.md) | Prepares a saved task for another agent or session | The saved task and its artifacts |
 | [Workflow Artifact Naming](skills/workflow-artifact-naming/SKILL.md) | Names and places tasks, reports, logs and assets | Optional `workflow-artifact-naming.json` |
 | [Publish It](skills/publish-it/SKILL.md) | Publishes a report as a Confluence or Grafana Page | The report, destination and access |

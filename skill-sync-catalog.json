@@ -4,7 +4,7 @@
   "roots": [
     "hydrate-task",
     "open-edit-close-execute",
-    "profile-manager",
+    "config-manager",
     "publish-it",
     "release-it",
     "workflow-artifact-naming",
@@ -26,7 +26,7 @@
       "dependencies": [],
       "host_files": []
     },
-    "profile-manager": {
+    "config-manager": {
       "dependencies": [],
       "host_files": []
     },
@@ -70,7 +70,7 @@
     },
     "doc-storage": {
       "dependencies": [
-        "profile-manager"
+        "config-manager"
       ],
       "host_files": []
     },

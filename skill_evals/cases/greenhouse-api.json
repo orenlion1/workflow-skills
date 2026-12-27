@@ -18,7 +18,7 @@
     "negative": [
       {
         "prompt": "Store reusable task resource profiles",
-        "owner": "profile-manager"
+        "owner": "config-manager"
       },
       {
         "prompt": "Publish a Markdown report to a documentation destination",

@@ -5,7 +5,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {'open-edit-close-execute', 'hydrate-task', 'profile-manager', 'publish-it', 'release-it',
+PACKAGES = {'open-edit-close-execute', 'hydrate-task', 'config-manager', 'publish-it', 'release-it',
             'workflow-artifact-naming', 'token-usage', 'aws-mcp', 'gcx-cli',
             'rovo-dev-mcp', 'slack-mcp', 'greenhouse-api', 'doc-storage', 'nexus-registry-auth'}
 
@@ -18,7 +18,7 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(set(catalog['roots']), PACKAGES)
         self.assertEqual(set(catalog['packages']), PACKAGES)
         for name, spec in catalog['packages'].items():
-            self.assertEqual(spec['dependencies'], ['profile-manager'] if name == 'doc-storage' else [], name)
+            self.assertEqual(spec['dependencies'], ['config-manager'] if name == 'doc-storage' else [], name)
             self.assertEqual(spec['host_files'], ['VERSIONING.md'] if name == 'release-it' else [])
 
     def test_runtime_links_and_licenses_are_self_contained(self):
@@ -38,7 +38,7 @@ class DistributionTests(unittest.TestCase):
         self.assertFalse((ROOT / 'templates/TASK.md').exists())
         self.assertFalse((ROOT / '.env').exists())
         catalog = json.loads((ROOT / 'skill-sync-catalog.json').read_text())
-        self.assertNotIn('profile-manager.json', catalog['packages']['profile-manager']['host_files'])
+        self.assertNotIn('config-manager.json', catalog['packages']['config-manager']['host_files'])
 
 
 if __name__ == '__main__':

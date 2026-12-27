@@ -1,0 +1,6 @@
+{
+  "schema": "skill-sync-renames/v1",
+  "renames": {
+    "profile-manager": "config-manager"
+  }
+}
