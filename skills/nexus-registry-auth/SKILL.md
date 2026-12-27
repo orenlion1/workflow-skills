@@ -17,7 +17,7 @@ both from authorized inputs before sending credentials.
 - Verify credentials against the selected Nexus repository catalog.
 - Verify read access to a digest-pinned image on an authorized Docker connector.
 
-Use Python 3.10+ to run the [probe](scripts/nexus_auth.py). The repository-local `.secrets` file
+Use Python 3.11+ to run the [probe](scripts/nexus_auth.py). The repository-local `.secrets` file
 uses literal `username=value` and `password=value` assignments. Provide a different local path
 with `--secrets-file` when requested. The helper reads values in-process and prints only probe
 statuses and aggregate catalog counts.
