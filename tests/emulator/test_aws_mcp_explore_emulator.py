@@ -23,6 +23,7 @@ SPEC = importlib.util.spec_from_file_location(
     "aws_mcp_explore", Path(__file__).parents[2] / "skills/aws-mcp/scripts/aws_mcp_explore.py")
 explorer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(explorer)
+SERVER_ENVIRONMENT = explorer.server_environment
 REGION, ACCOUNT, ROLE = "us-east-1", "0" * 12, "operations"
 SSO_ROLE = "AWSReservedSSO_" + ROLE + "_0123456789abcdef"
 
@@ -81,8 +82,8 @@ class ExplorerEmulatorTests(unittest.TestCase):
         role = iam.create_role(RoleName=SSO_ROLE, AssumeRolePolicyDocument=json.dumps(trust))
         iam.attach_role_policy(RoleName=SSO_ROLE, PolicyArn="arn:aws:iam::aws:policy/AdministratorAccess")
         (cls.root / "config").write_text(
-            "[profile emulated]\nregion=" + REGION + "\nendpoint_url=" + cls.url + "\nrole_arn="
-            + role["Role"]["Arn"] + "\nrole_session_name=user\nsource_profile=default\n")
+            "[profile emulated]\nregion=" + REGION + "\nrole_arn=" + role["Role"]["Arn"]
+            + "\nrole_session_name=user\nsource_profile=default\n")
         cls.ecr.create_repository(repositoryName="app")
         cls.logs.create_log_group(logGroupName="/app")
         cls.logs.create_log_stream(logGroupName="/app", logStreamName="stream")
@@ -90,6 +91,13 @@ class ExplorerEmulatorTests(unittest.TestCase):
         cls.logs.put_log_events(logGroupName="/app", logStreamName="stream", logEvents=[
             {"timestamp": cls.now * 1000 - 1000 + index, "message": "SENSITIVE-" + str(index)}
             for index in range(3)])
+
+    def emulator_environment(self, *arguments):
+        """Send the real child environment to the emulator; the explorer has no such option."""
+        environment = SERVER_ENVIRONMENT(*arguments)
+        # This flag also suppresses AWS_ENDPOINT_URL. STS AssumeRole needs the endpoint too.
+        self.assertEqual(environment.pop("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS"), "true")
+        return dict(environment, AWS_ENDPOINT_URL=self.url, AWS_EC2_METADATA_DISABLED="true")
 
     def explore(self, commands, account=ACCOUNT, role=ROLE):
         """Run the real CLI entry point; return its error, receipt and progress lines."""
@@ -101,6 +109,7 @@ class ExplorerEmulatorTests(unittest.TestCase):
                 "--plan", str(plan), "--output", str(output)]
         error, printed = None, io.StringIO()
         with patch.dict(os.environ, self.environment, clear=True), patch("sys.argv", argv), \
+                patch.object(explorer, "server_environment", self.emulator_environment), \
                 redirect_stdout(printed):
             try:
                 explorer.main()
