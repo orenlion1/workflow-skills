@@ -2,6 +2,7 @@
 import base64
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -20,6 +21,12 @@ class DocStorageTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.workspace = Path(temporary.name).resolve()
+        # A stand-in GitHub CLI keeps the visibility check off the network.
+        self.visibility = 'private'
+        tools = self.workspace / 'tools'
+        tools.mkdir()
+        (tools / 'gh').write_text('#!/bin/sh\nprintf \'{"visibility": "%s"}\' "$TEST_VISIBILITY"\n')
+        (tools / 'gh').chmod(0o700)
         self.source = self.workspace / 'source'
         self.target = self.workspace / 'delivery-docs'
         self.source.mkdir()
@@ -49,8 +56,10 @@ class DocStorageTests(unittest.TestCase):
         path.write_bytes(data)
 
     def command(self, script, *args, expected=0):
+        environment = dict(os.environ, TEST_VISIBILITY=self.visibility,
+                           PATH=f"{self.workspace / 'tools'}{os.pathsep}{os.environ['PATH']}")
         result = subprocess.run([sys.executable, '-B', script, '--repository-root',
-                                 self.source, *args], capture_output=True, text=True)
+                                 self.source, *args], capture_output=True, text=True, env=environment)
         self.assertEqual(result.returncode, expected, result.stderr or result.stdout)
         return json.loads(result.stdout if expected == 0 else result.stderr)
 
@@ -125,7 +134,8 @@ class DocStorageTests(unittest.TestCase):
         self.assertEqual(info['destination'], bitbucket)
         self.assertEqual(info['base_branch'], 'master')
         self.prepare()
-        self.storage('stage', '--manifest', self.manifest)
+        # The Bitbucket visibility request is covered separately without network access.
+        self.storage('stage', '--manifest', self.manifest, '--allow-public')
         self.assertEqual((self.archive / self.task).read_bytes(), self.task_data)
         self.configure(bitbucket + '/src/other/')
         self.storage('stage', '--manifest', self.manifest, expected=2)
@@ -159,7 +169,7 @@ class DocStorageTests(unittest.TestCase):
               'url': 'https://github.com/archive-test/delivery-docs/pull/1'}
         responses = {
             ('pr', 'view'): pr,
-            ('api', repository): {'default_branch': 'main'},
+            ('api', repository): {'default_branch': 'main', 'visibility': 'private'},
             ('api', repository + '/rules/branches/main'): [],
             ('api', repository + '/branches/main/protection'): None,
             ('api', '--paginate', '--slurp', repository + '/pulls/1/files'):[
@@ -182,6 +192,38 @@ class DocStorageTests(unittest.TestCase):
                 [{'filename': self.task}]]
             with self.assertRaisesRegex(storage.DocsError, 'outside its reviewed manifest'):
                 storage.delivery_gate(info, manifest, 1, revision)
+            responses[('api', repository)]['visibility'] = 'public'
+            with self.assertRaisesRegex(storage.DocsError, 'repository is public'):
+                storage.delivery_gate(info, manifest, 1, revision)
+
+    def test_public_or_unknown_github_storage_blocks_staging_before_any_write(self):
+        self.git_init(self.target, 'delivery-docs')
+        self.configure('https://github.com/archive-test/delivery-docs')
+        self.prepare()
+        for self.visibility, message in (('public', 'repository is public'), ('', 'cannot determine')):
+            with self.subTest(visibility=self.visibility):
+                error = self.storage('stage', '--manifest', self.manifest, expected=2)['error']
+                self.assertIn(message, error)
+                self.assertFalse((self.target / 'source').exists())
+        self.visibility = 'public'
+        self.storage('stage', '--manifest', self.manifest, '--allow-public')
+        self.assertTrue((self.archive / self.task).is_file())
+
+    def test_bitbucket_storage_is_private_only_when_anonymous_access_is_refused(self):
+        storage = self.storage_module()
+        info = {'kind': 'bitbucket',
+                'destination': urlunsplit(('https', 'bitbucket.org', '/archive-test/delivery-docs', '', ''))}
+        for status, message in ((401, None), (403, None), (404, None), (200, 'repository is public'),
+                                (429, 'cannot determine'), (500, 'cannot determine')):
+            with self.subTest(status=status), patch.object(storage, 'anonymous_status', return_value=status):
+                if message is None:
+                    storage.require_not_public(info)
+                else:
+                    with self.assertRaisesRegex(storage.DocsError, message):
+                        storage.require_not_public(info)
+        with patch.object(storage, 'urlopen', side_effect=storage.URLError('offline')):
+            with self.assertRaisesRegex(storage.DocsError, 'cannot determine'):
+                storage.require_not_public(info)
 
     def test_git_read_back_checks_branch_reachability_exact_head_and_file_mode(self):
         storage = self.storage_module()
