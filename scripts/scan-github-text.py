@@ -15,8 +15,10 @@ SCANNER = runpy.run_path(str(Path(__file__).resolve().parent / 'scan-institution
 PRIVATE = SCANNER['PRIVATE_FINGERPRINTS']
 # Scanning a stranger's text would let them test guesses against the private fingerprints.
 TRUSTED = {'OWNER', 'MEMBER', 'COLLABORATOR'}
-# Claude Code's standard pull request footer links; no other URL on these hosts is approved.
-FOOTER = re.compile(r'https:' r'//claude\.(?:com/claude-code|ai/code/session_[A-Za-z0-9]{1,64})(?![\w/?#%.-])')
+# Claude Code's product link in its pull request footer.
+FOOTER = re.compile(r'https:' r'//claude\.com/claude-code(?![\w/?#%.-])')
+# Agent session links identify private work, although their host is approved for other pages.
+SESSION = re.compile(r'claude\.ai/code/session_', re.I)
 
 
 def item(kind, value):
@@ -85,7 +87,8 @@ def main():
         items = (from_event(json.loads(args.event.read_text(encoding='utf-8'))) if args.event
                  else from_repository(args.repository, args.since))
         blocked = [(kind, url) for kind, url, text in items
-                   if SCANNER['content_rules'](FOOTER.sub('', text), policy) or has_secret(text)]
+                   if SESSION.search(text) or SCANNER['content_rules'](FOOTER.sub('', text), policy)
+                   or has_secret(text)]
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError):
         print('GitHub text scan could not complete; details omitted.', file=sys.stderr)
         return 2
