@@ -65,6 +65,8 @@ TASK, explicit profile/Region and expected account/role, a reviewed JSON command
 fresh evidence output. Inspect its help, plan validation and transport compatibility before
 use. It uses AWS API MCP with read-only enforcement; follow the
 [connection setup](mcp-connection-setup.md) for server selection and protection requirements.
+The explorer runs every planned read, then exits nonzero if any failed; `failed_reads` in the
+output lists their positions in `results`.
 Keep the driver's read-only protections enabled when an operation is unavailable.
 
 ## Interpret the audited operation

@@ -82,6 +82,15 @@ def verify_identity(data, account, role):
         raise ValueError("MCP identity does not match expected account and SSO role")
 
 
+def failed_read(data):
+    """The server reports service errors and policy denials without setting isError."""
+    records = (data.get("structuredContent") or {}).get("result") or []
+    if data.get("isError") or not records:
+        return True
+    return any(record.get("error") or not record.get("response") or record["response"].get("error")
+               or record["response"].get("status_code") != 200 for record in records)
+
+
 async def run(args):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
@@ -108,7 +117,7 @@ async def run(args):
         raise ValueError("resolve service endpoint override before running")
     receipt = {"started_at": datetime.now(timezone.utc).isoformat(), "profile": args.profile,
                "region": args.region, "server_package": SERVER, "read_operations_only": True,
-               "requested_commands": requested_commands, "results": []}
+               "requested_commands": requested_commands, "results": [], "failed_reads": []}
     # Exclusive, private output reserved before any remote work.
     fd = os.open(args.output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
@@ -134,7 +143,10 @@ async def run(args):
                         receipt["results"].append({"command": cli, "response": data})
                         if index == 0:
                             verify_identity(data, args.expected_account, args.expected_role)
-                        print("Saved result " + str(index) + (" (tool error)" if result.isError else ""), flush=True)
+                        failed = failed_read(data)
+                        if failed:
+                            receipt["failed_reads"].append(index)
+                        print("Saved result " + str(index) + (" (read failed)" if failed else ""), flush=True)
     except BaseException as exc:
         receipt["failure_type"] = type(exc).__name__
         raise
@@ -143,6 +155,7 @@ async def run(args):
         with os.fdopen(fd, "w") as out:
             json.dump(receipt, out, indent=2)
             out.write("\n")
+    return receipt["failed_reads"]
 
 
 def main():
@@ -154,7 +167,9 @@ def main():
     parser.add_argument("--expected-role", required=True)
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    asyncio.run(run(parser.parse_args()))
+    failed = asyncio.run(run(parser.parse_args()))
+    if failed:
+        raise SystemExit("Failed reads: " + ", ".join(map(str, failed)) + "; inspect the saved results")
 
 
 if __name__ == "__main__":

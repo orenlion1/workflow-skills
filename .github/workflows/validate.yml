@@ -8,8 +8,8 @@ on:
 permissions:
   contents: read
 jobs:
-  tests:
-    name: Tests
+  suite:
+    name: Test suite
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -18,7 +18,42 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
-          python-version: '3.14'
+          python-version: '3.15'
       - run: >-
           python3 -m pip --isolated install --require-hashes --only-binary=:all: -r .github/validation-requirements.txt
       - run: bash scripts/check.sh
+  emulator:
+    name: AWS Emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.15'
+      - run: >-
+          python3 -m pip --isolated install --require-hashes --only-binary=:all: -r .github/emulator-requirements.txt
+      - name: Unpack checksum-pinned AWS Emulator 1.0.1407
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --retry 3 --proto '=https' --output aws-emulator.deb \
+            https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator_1.0.1407-1_amd64.deb
+          echo '135b793d3e58a0ea131720b314667d2e6ce78f51bf547191024121c4cfed4cc9  aws-emulator.deb' \
+            | sha256sum --check --strict
+          dpkg-deb --extract aws-emulator.deb aws-emulator
+          echo "AWS_EMULATOR_BIN=$RUNNER_TEMP/aws-emulator/opt/aws-emulator/bin/aws-emulator" >> "$GITHUB_ENV"
+      - run: python3 -m unittest discover -s tests/emulator -v
+  # Branch rules require "Tests". A skipped job would count as passing, so always run and compare.
+  tests:
+    name: Tests
+    if: always()
+    needs: [suite, emulator]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: test "$RESULTS" = 'success success'

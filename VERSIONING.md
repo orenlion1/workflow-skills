@@ -29,6 +29,7 @@ bash scripts/check-disclosure.sh
 
 Use the next patch unless the user supplies a greater stable version. Refuse existing target
 tags/releases and require the current version to match the greatest reachable stable tag.
+`Tests` passes only when both the test suite and the AWS Emulator tests pass.
 Commit reviewed files on `release/<version>` and open a PR. Require `Tests`, `Skill Quality Gate`,
 `Secret scan` and `Institutional policy` on the exact reviewed head. Re-read checks, review
 threads, mergeability and protection immediately before
