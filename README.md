@@ -22,6 +22,7 @@ Python 3.10+, Git and the GitHub CLI signed in; and
    doc-storage, publish-it, release-it, workflow-artifact-naming, aws-mcp, gcx-cli,
    slack-mcp and token-usage.
    Preview the release before applying, and keep this repository's own configuration.
+   Then check for missing .env and .settings files and set them up.
 
    skill-sync: https://github.com/orenlion1/skill-sync
    workflow-skills: https://github.com/orenlion1/workflow-skills
@@ -93,8 +94,15 @@ Settings live in two local files, which the agent creates and keeps out of Git:
 | `.env` | What a task points at: repositories, Slack channels, AWS accounts and Regions, Grafana contexts | `init .env with examples` | `show .env` | `update .env examples` |
 | `.settings` | How a run behaves: report formats, fan-out, document storage | `init settings` | `show settings` | `update settings` |
 
-New files contain only commented examples, so nothing takes effect until you choose it.
-Refreshing adds new examples and leaves your entries alone. To change a value, say so:
+Skill Sync never carries these files, so a repository that has just adopted the skills has
+neither. To check for the gap and close it, ask:
+
+```text
+Check whether this repository is missing .env or .settings, then set up what is missing.
+```
+
+New files contain only comments: example values and the commands that manage them. Nothing takes
+effect until you choose it. Refreshing adds new examples and leaves your entries alone. To change a value, say so:
 
 ```text
 add Slack channel #app-alpha to profile app-alpha
