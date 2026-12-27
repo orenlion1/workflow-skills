@@ -55,6 +55,16 @@ class ExplorerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 explorer.verify_identity(data, account, "operations")
 
+    def test_failed_reads_are_detected_without_is_error(self):
+        def data(**record):
+            return {"isError": False, "structuredContent": {"result": [record]}}
+        self.assertFalse(explorer.failed_read(data(response={"status_code": 200, "error": None})))
+        for failed in (data(error="denied by security policy"), data(),
+                       data(response={"status_code": 404, "error": "missing"}),
+                       {"isError": True}, {"isError": False, "structuredContent": None}):
+            with self.subTest(data=failed):
+                self.assertTrue(explorer.failed_read(failed))
+
     def test_requires_the_task_profile_and_region(self):
         task = "## Resources\n- AWS account: `prod`\n- AWS region: `eu-central-1`\n"
         self.assertEqual(explorer.scope(task, "prod", "eu-central-1"), None)
