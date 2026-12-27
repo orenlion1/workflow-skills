@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import shlex
 import unittest
 
 SPEC = importlib.util.spec_from_file_location(
@@ -14,8 +15,31 @@ class ExplorerTests(unittest.TestCase):
     def test_log_queries_require_final_metadata_projection(self):
         for query in ("fields jsonParse(@message) as e | fields e.verb", "display @message"):
             with self.assertRaises(ValueError):
-                explorer.command("aws logs start-query --query-string " + __import__('shlex').quote(query), "eu-central-1")
+                explorer.command("aws logs start-query --query-string " + shlex.quote(query), "eu-central-1")
         explorer.command("aws logs start-query --query-string 'fields @timestamp | display @timestamp'", "eu-central-1")
+
+    def test_log_query_projection_cannot_be_replaced(self):
+        # The AWS CLI keeps the last value of a repeated option and accepts abbreviations.
+        reviewed = "--query-string 'display @timestamp'"
+        for extra in ("--query-string 'fields @message'", "--query-string='fields @message'",
+                      "--query-str 'fields @message'", "--query-str='fields @message'",
+                      "--query-language SQL", "--query-lang PPL"):
+            for options in (reviewed + " " + extra, extra + " " + reviewed):
+                with self.subTest(options=options), self.assertRaises(ValueError):
+                    explorer.command("aws logs start-query " + options, "eu-central-1")
+
+    def test_log_query_projection_must_be_an_active_plain_field_list(self):
+        for query in ("fields @message # | display @timestamp",
+                      'fields @message | filter a = "| display b"',
+                      "fields @message | filter a like /| display b/", "display *"):
+            with self.subTest(query=query), self.assertRaises(ValueError):
+                explorer.command("aws logs start-query --query-string " + shlex.quote(query), "eu-central-1")
+
+    def test_log_query_accepts_field_lists_and_client_side_query(self):
+        result = explorer.command(
+            "aws logs start-query --query queryId --query-string "
+            "'filter a = \"x\" | display @timestamp, e.verb, user_name'", "eu-central-1")
+        self.assertIn("display @timestamp, e.verb, user_name", result)
 
     def test_identity_requires_structured_exact_account_and_role(self):
         def result(account, role):

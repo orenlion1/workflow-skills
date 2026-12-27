@@ -52,11 +52,15 @@ def command(raw, region):
             or any(t in ("|", "&&", ">", "<", "&") for t in tokens[3:])):
         raise ValueError("command cannot override identity, region, transport or input")
     if tokens[1:3] == ["logs", "start-query"]:
-        if "--query-string" not in tokens:
-            raise ValueError("log queries require an explicit projection")
+        # The last repeated or abbreviated option wins, and other languages project differently.
+        if ([o for o in options if o.startswith("--query-")] != ["--query-string"]
+                or "--query-string" not in tokens[3:-1]):
+            raise ValueError("log queries require one explicit projection")
         query = tokens[tokens.index("--query-string") + 1]
         projection = query.rsplit("|", 1)[-1].strip()
-        if not projection.startswith("display ") or "@message" in projection:
+        # A comment or a quoted pipe could make an inactive display look like the final one.
+        if ("#" in query or "@message" in projection
+                or not re.fullmatch(r"display [\w@., -]+", projection)):
             raise ValueError("log queries must end with display of reviewed metadata fields")
     return shlex.join(tokens + ["--region", region, "--output", "json", "--no-paginate"])
 
