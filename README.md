@@ -12,7 +12,7 @@ instead of a hand-edited one.
 into your coding agent, opened at the root of the repository that will use the skills.
 
 **You need** a coding agent that reads AGENTS.md or CLAUDE.md, such as Claude Code or Codex;
-Python 3.10+, Git and the GitHub CLI signed in; and
+Python 3.11+, Git and the GitHub CLI signed in; and
 [Skill Sync](https://github.com/orenlion1/skill-sync#quick-start) carried in the repository.
 
 1. **Adopt the skills you want.** Customize this starter set with names from [Skills](#skills).

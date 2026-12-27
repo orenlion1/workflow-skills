@@ -24,8 +24,9 @@ This document routes requests to their owners. Each owner holds its workflow, gu
 
 ## Required Dependencies
 
-Use Python 3.10+, Git, Bash, Node.js 22+, GitHub CLI and Gitleaks. Required user-scoped
-setup is authorized within the global tooling safeguards. Report changes and versions.
+Use Python at the version in the [README](README.md#quick-start), Git, Bash, Node.js 22+,
+GitHub CLI and Gitleaks. Required user-scoped setup is authorized within the global tooling
+safeguards. Report changes and versions.
 
 ## CodeGraph
 

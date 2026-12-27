@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Bounded AWS reads over AWS API MCP; never invokes diagnostic AWS CLI directly.
 
-Requires Python 3.11 or newer.
 Run with: uv run --with mcp==1.30.0 python skills/aws-mcp/scripts/aws_mcp_explore.py --help
 Plans are JSON lists of reviewed AWS read commands. Responses may contain private
 metadata: use an ignored evidence directory. Existing outputs are never replaced.

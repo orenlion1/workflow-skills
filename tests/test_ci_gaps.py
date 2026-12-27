@@ -9,10 +9,19 @@ ROOT = Path(__file__).resolve().parents[1]
 CALLS_AWS = re.compile(r"\bboto3\b|\bawslabs\.|amazonaws\.com|[\"']aws[\"' ]")
 
 
+def carried_files():
+    """Files locked to another catalog, which tests its own releases."""
+    return {path for lock in (ROOT / "policy/skill-sync").glob("*.json")
+            for path in json.loads(lock.read_text())["files"]}
+
+
+def minimum_python():
+    job = (ROOT / ".github/workflows/validate.yml").read_text().split("\n  minimum:\n", 1)[1]
+    return re.search(r"python-version: *'([^']+)'", job).group(1)
+
+
 def owned_scripts():
-    """Tracked scripts except those locked to another catalog, which tests its own releases."""
-    carried = {path for lock in (ROOT / "policy/skill-sync").glob("*.json")
-               for path in json.loads(lock.read_text())["files"]}
+    carried = carried_files()
     paths = subprocess.check_output(
         ["git", "ls-files", "scripts/*", "skills/*/scripts/*"], cwd=ROOT, text=True).split()
     return [Path(path) for path in paths
@@ -46,9 +55,21 @@ class CoverageGapTests(unittest.TestCase):
         self.assertEqual(sorted(needs), sorted(set(jobs) - {"tests"}))
         self.assertIn("= '" + " ".join(["success"] * len(needs)) + "'", workflow)
 
-    def test_workflows_use_one_python_version(self):
-        versions = set(re.findall(r"python-version: *(\S+)", sources(ROOT / ".github/workflows", "*.yml")))
-        self.assertEqual(len(versions), 1, versions)
+    def test_workflows_use_one_python_version_besides_the_minimum(self):
+        versions = re.findall(r"python-version: *'([^']+)'", sources(ROOT / ".github/workflows", "*.yml"))
+        self.assertEqual(versions.count(minimum_python()), 1)
+        self.assertEqual(len(set(versions)), 2, versions)
+
+    def test_each_skill_with_python_states_the_minimum_ci_runs(self):
+        expected = f'compatibility: "Requires Python {minimum_python()}+"'
+        skills = {ROOT.joinpath(*path.parts[:2], "SKILL.md") for path in owned_scripts()
+                  if path.suffix == ".py" and path.parts[0] == "skills"}
+        self.assertTrue(skills)
+        for skill in sorted(skills):
+            with self.subTest(skill=skill.parent.name):
+                header = skill.read_text().split("\n---\n", 1)[0]
+                self.assertEqual(re.findall(r"^compatibility:.*$", header, re.M), [expected])
+        self.assertIn(f"Python {minimum_python()}+", (ROOT / "README.md").read_text())
 
 
 if __name__ == "__main__":
