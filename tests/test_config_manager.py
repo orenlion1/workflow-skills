@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -684,6 +685,77 @@ class ProfileStoreTests(unittest.TestCase):
             self.assertNotIn(b'\n', result.replace(b'\r\n', b''))
             self.assertFalse(self.ok(update)['changed'])
             self.assertEqual(path.read_bytes(), result)
+
+    def test_setup_finds_and_closes_missing_downstream_stores(self):
+        settings, gitignore = self.root / '.settings', self.root / '.gitignore'
+        gitignore.write_text('build/')
+        gap = self.ok('setup', '--dry-run')
+        self.assertEqual((gap['ready'], gap['missing'], gap['unignored'], gap['created']),
+                         (False, ['.env', '.settings'], ['.env', '.settings'], []))
+        self.assertFalse(self.store.exists() or settings.exists())
+        self.assertEqual(gitignore.read_text(), 'build/')
+        for command in (('show', '--profile', 'app'), ('load', '--profile', 'app', '--task', 'x.md')):
+            self.assertIn('profile store does not exist: .env; run setup', self.fails(*command))
+        closed = self.ok('setup')
+        self.assertEqual((closed['ready'], closed['created'], closed['profile_count']),
+                         (True, ['.env', '.settings'], 0))
+        self.assertTrue(gitignore.read_text().startswith('build/\n'))
+        for path in (self.store, settings):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertTrue(all(not line or line.startswith('#')
+                                for line in path.read_text().splitlines()))
+        self.assertNotIn('.env', self.git('status', '--short').stdout)
+        before = [path.read_bytes() for path in (self.store, settings, gitignore)]
+        self.assertTrue(self.ok('setup', '--dry-run')['ready'])
+        self.assertEqual(self.ok('setup')['created'], [])
+        self.assertEqual(before, [path.read_bytes() for path in (self.store, settings, gitignore)])
+
+    def test_setup_closes_a_partial_gap_and_preserves_existing_stores(self):
+        settings = self.root / '.settings'
+        original = b"# mine\r\nSETTINGS__DEFAULT__FAN_OUT='disabled'"
+        settings.write_bytes(original)
+        gap = self.ok('setup', '--dry-run')
+        self.assertEqual((gap['missing'], gap['unignored']), (['.env'], ['.env', '.settings']))
+        self.assertEqual(self.ok('setup')['created'], ['.env'])
+        self.assertEqual(settings.read_bytes(), original)
+        settings.unlink()
+        self.store.write_text('UNMANAGED=keep\n')
+        self.assertEqual(self.ok('setup')['created'], ['.settings'])
+        self.assertEqual(self.store.read_text(), 'UNMANAGED=keep\n')
+
+    def test_setup_refuses_before_any_write(self):
+        settings, gitignore = self.root / '.settings', self.root / '.gitignore'
+        self.assertIn('default', self.fails('--env', 'other.env', 'setup'))
+        settings.write_text('# tracked\n')
+        self.git('add', '-f', '.settings')
+        for flags in ((), ('--dry-run',)):
+            self.assertIn('tracked by Git', self.fails('setup', *flags))
+        self.git('rm', '-q', '-f', '.settings')
+        self.template.unlink()
+        self.assertIn('TASK template does not exist', self.fails('setup'))
+        self.assertFalse(self.store.exists() or settings.exists() or gitignore.exists())
+
+    def test_guide_commands_run_as_written(self):
+        """Every command shown in a new file works against the host's own template."""
+        for bullets in (None, '- ALERT: `<name>`\n- Generate PDF: `<enabled or disabled>`\n'):
+            if bullets:
+                self.template.write_text('## Resources\n\n' + bullets)
+                self.store.unlink()
+                (self.root / '.settings').unlink()
+            self.ok('setup')
+            task = self.root / 'docs/tasks/TASK.md'
+            task.parent.mkdir(parents=True, exist_ok=True)
+            task.write_text('## Resources\n')
+            ran = set()
+            for name in ('.settings', '.env'):
+                for line in (self.root / name).read_text().splitlines():
+                    if PROFILE_ENV.HELPER_COMMAND in line:
+                        command = shlex.split(line.lstrip('# '))
+                        self.assertEqual(command[2], str(HELPER.relative_to(ROOT)))
+                        self.ok(*command[5:])
+                        ran.add(command[5])
+            self.assertEqual(ran, {'settings-show', 'settings-set', 'settings-update', 'settings-remove',
+                                   'schema', 'set', 'list', 'show', 'load', 'update-env', 'remove'})
 
     def test_publish_handoff_defaults_and_overrides(self):
         with self.template.open('a') as template:
