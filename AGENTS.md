@@ -8,7 +8,7 @@ This document routes requests to their owners. Each owner holds its workflow, gu
 | --- | --- |
 | open-edit-close-execute | [open-edit-close-execute](skills/open-edit-close-execute/SKILL.md) |
 | `hydrate task`, prepare a saved task for handoff | [Hydrate Task](skills/hydrate-task/SKILL.md) |
-| profile-manager | [profile-manager](skills/profile-manager/SKILL.md) |
+| config-manager | [config-manager](skills/config-manager/SKILL.md) |
 | publish-it | [publish-it](skills/publish-it/SKILL.md) |
 | Store selected task, report, log and asset snapshots | [Doc Storage](skills/doc-storage/SKILL.md) |
 | release-it | [release-it](skills/release-it/SKILL.md) |

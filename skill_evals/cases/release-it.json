@@ -18,7 +18,7 @@
     "negative": [
       {
         "prompt": "Maintain named resource profiles in the local untracked .env store",
-        "owner": "profile-manager"
+        "owner": "config-manager"
       },
       {
         "prompt": "Publish existing report files to Confluence",

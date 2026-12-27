@@ -10,7 +10,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / 'skills' / 'profile-manager' / 'scripts' / 'profile_env.py'
+HELPER = ROOT / 'skills' / 'config-manager' / 'scripts' / 'profile_env.py'
 TEMPLATE = ROOT / 'tests/fixtures/profile-template.md'
 
 
