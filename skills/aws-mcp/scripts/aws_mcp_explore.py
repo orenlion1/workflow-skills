@@ -16,6 +16,7 @@ import re
 import shlex
 
 SERVER = "awslabs.aws-api-mcp-server==1.6.1"
+DEFAULT_RESULTS, MOST_RESULTS = 100, 1000
 READS = {
     ("sts", "get-caller-identity"), ("eks", "list-clusters"),
     ("eks", "describe-cluster"), ("eks", "list-updates"),
@@ -61,7 +62,23 @@ def command(raw, region):
         if ("#" in query or "@message" in projection
                 or not re.fullmatch(r"display [\w@., -]+", projection)):
             raise ValueError("log queries must end with display of reviewed metadata fields")
-    return shlex.join(tokens + ["--region", region, "--output", "json", "--no-paginate"])
+    return shlex.join(tokens + ["--region", region, "--output", "json"])
+
+
+def result_limit(raw):
+    """The server ignores --no-paginate and reads every page unless it is given max_results."""
+    limits = [int(value) for value in re.findall(
+        r"(?<!\S)--(?:max-items|max-results|limit)[= ](\d+)(?!\S)", shlex.join(shlex.split(raw)))]
+    return max(1, min(limits + [MOST_RESULTS])) if limits else DEFAULT_RESULTS
+
+
+def truncated_read(data):
+    """The server adds pagination_token when it stopped before the last result."""
+    for record in (data.get("structuredContent") or {}).get("result") or []:
+        body = json.loads((record.get("response") or {}).get("as_json") or "null")
+        if isinstance(body, dict) and body.get("pagination_token"):
+            return True
+    return False
 
 
 def verify_identity(data, account, role):
@@ -124,7 +141,8 @@ async def run(args):
     env = server_environment(args.profile, args.region, os.environ)
     receipt = {"started_at": datetime.now(timezone.utc).isoformat(), "profile": args.profile,
                "region": args.region, "server_package": SERVER, "read_operations_only": True,
-               "requested_commands": requested_commands, "results": [], "failed_reads": []}
+               "requested_commands": requested_commands, "results": [], "failed_reads": [],
+               "truncated_reads": []}
     # Exclusive, private output reserved before any remote work.
     fd = os.open(args.output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
@@ -141,11 +159,12 @@ async def run(args):
                         raise ValueError("call_aws unavailable; inspect saved live catalog")
                     receipt["tool_schema"] = tool.inputSchema
                     properties = tool.inputSchema.get("properties", {})
-                    if "cli_command" not in properties:
+                    if not {"cli_command", "max_results"} <= properties.keys():
                         raise ValueError("unsupported live call_aws schema; inspect receipt")
                     for index, cli in enumerate([identity] + commands):
                         async with asyncio.timeout(65):
-                            result = await session.call_tool("call_aws", {"cli_command": cli})
+                            result = await session.call_tool(
+                                "call_aws", {"cli_command": cli, "max_results": result_limit(cli)})
                         data = result.model_dump(mode="json")
                         receipt["results"].append({"command": cli, "response": data})
                         if index == 0:
@@ -153,7 +172,11 @@ async def run(args):
                         failed = failed_read(data)
                         if failed:
                             receipt["failed_reads"].append(index)
-                        print("Saved result " + str(index) + (" (read failed)" if failed else ""), flush=True)
+                        truncated = truncated_read(data)
+                        if truncated:
+                            receipt["truncated_reads"].append(index)
+                        print("Saved result " + str(index) + (" (read failed)" if failed else "")
+                              + (" (more results remain)" if truncated else ""), flush=True)
     except BaseException as exc:
         receipt["failure_type"] = type(exc).__name__
         raise

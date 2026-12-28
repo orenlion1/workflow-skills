@@ -85,7 +85,8 @@ class ExplorerEmulatorTests(unittest.TestCase):
             "[profile emulated]\nregion=" + REGION + "\nrole_arn=" + role["Role"]["Arn"]
             + "\nrole_session_name=user\nsource_profile=default\n")
         cls.ecr.create_repository(repositoryName="app")
-        cls.logs.create_log_group(logGroupName="/app")
+        for name in ("/app", "/page-1", "/page-2"):
+            cls.logs.create_log_group(logGroupName=name)
         cls.logs.create_log_stream(logGroupName="/app", logStreamName="stream")
         cls.now = int(time.time())
         cls.logs.put_log_events(logGroupName="/app", logStreamName="stream", logEvents=[
@@ -140,6 +141,18 @@ class ExplorerEmulatorTests(unittest.TestCase):
         self.assertEqual(len(receipt["results"]), len(self.SUCCEEDS) + 1)
         self.assertEqual(self.payload(receipt, 3)["events"], [])
         self.assertEqual(self.payload(receipt, 4)["repositories"][0]["repositoryName"], "app")
+
+    def test_reads_stop_at_the_result_limit_and_say_so(self):
+        groups = "aws logs describe-log-groups"
+        error, receipt, printed = self.explore([groups + " --limit 2", groups + " --max-items 2", groups])
+        self.assertIsNone(error)
+        self.assertEqual([len(self.payload(receipt, index)["logGroups"]) for index in (1, 2, 3)], [2, 2, 3])
+        self.assertEqual(receipt["truncated_reads"], [1, 2])
+        self.assertEqual(printed.count("(more results remain)"), 2)
+        with patch.object(explorer, "DEFAULT_RESULTS", 1):
+            _, receipt, _ = self.explore([groups])
+        self.assertEqual(len(self.payload(receipt, 1)["logGroups"]), 1)
+        self.assertEqual(receipt["truncated_reads"], [1])
 
     def test_failed_reads_are_all_attempted_and_reported(self):
         error, receipt, printed = self.explore(self.FAILS)

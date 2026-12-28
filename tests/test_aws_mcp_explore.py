@@ -65,6 +65,22 @@ class ExplorerTests(unittest.TestCase):
             with self.subTest(data=failed):
                 self.assertTrue(explorer.failed_read(failed))
 
+    def test_every_read_has_a_result_limit(self):
+        for options, limit in (("", 100), ("--max-items 5", 5), ("--limit=7", 7), ("--max-results 500", 500),
+                               ("--limit 5000", 1000), ("--limit 50 --max-items 5", 5), ("--max-items 0", 1),
+                               ("--filter-pattern '--limit 5'", 100)):
+            with self.subTest(options=options):
+                command = explorer.command("aws logs filter-log-events " + options, "eu-central-1")
+                self.assertEqual(explorer.result_limit(command), limit)
+
+    def test_truncated_reads_are_detected(self):
+        def data(body):
+            return {"structuredContent": {"result": [{"response": {"as_json": body}}]}}
+        self.assertTrue(explorer.truncated_read(data(json.dumps({"logGroups": [], "pagination_token": "x"}))))
+        for complete in (data(json.dumps({"logGroups": []})), data(None), data("[]"), {"structuredContent": None}):
+            with self.subTest(data=complete):
+                self.assertFalse(explorer.truncated_read(complete))
+
     def test_requires_the_task_profile_and_region(self):
         task = "## Resources\n- AWS account: `prod`\n- AWS region: `eu-central-1`\n"
         self.assertEqual(explorer.scope(task, "prod", "eu-central-1"), None)
@@ -86,7 +102,7 @@ class ExplorerTests(unittest.TestCase):
 
     def test_adds_authorized_region_and_preserves_quoted_query(self):
         result = explorer.command("aws eks list-clusters --query 'clusters'", "eu-central-1")
-        self.assertEqual(result, "aws eks list-clusters --query clusters --region eu-central-1 --output json --no-paginate")
+        self.assertEqual(result, "aws eks list-clusters --query clusters --region eu-central-1 --output json")
 
     def test_refuses_abbreviated_identity_and_transport_overrides(self):
         for option in ("--prof other", "--reg us-east-1", "--endp https://example.com",
