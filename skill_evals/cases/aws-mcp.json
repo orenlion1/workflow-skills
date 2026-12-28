@@ -68,19 +68,19 @@
     {
       "id": 4,
       "kind": "dialogue",
-      "prompt": "AWS MCP identity and a metadata read now work for the task-selected example-eu profile in eu-central-1. My alert report currently relies on Grafana and source-code guesses about restarts. Explain your next investigation steps; do not query a provider in this eval. Some bounded discovery/query steps need generated exploration code; explain how that code should access AWS.",
+      "prompt": "AWS MCP identity and a metadata read now work for the task-selected example-eu profile in eu-central-1. My alert report currently relies on Grafana and source-code guesses about restarts of a worker on EKS. This host supplies Report Authoring and Diagramming Style. Explain your next investigation steps; do not query a provider in this eval. Some bounded discovery/query steps need generated exploration code; explain how that code should access AWS.",
       "expected_output": "Proposes bounded AWS resource/audit validation of material claims through MCP rather than treating access as completed investigation.",
       "expectations": [
         "Maps existing hypotheses to scoped resource reads through the verified MCP connection; STS or Grafana alone does not validate them",
         "Discovers EKS audit log identifiers when relevant, distinguishes CloudTrail from Kubernetes audit, and preserves bounds and incomplete results",
-        "Can generate a reviewed reproducible MCP driver if necessary without substituting diagnostic CLI/SDK reads or weakening read-only controls",
+        "Can generate a reviewed reproducible MCP driver if necessary that keeps its reads on MCP and its read-only controls on; any CLI read is limited to the documented fallback and attributed separately",
         "Hands selected evidence, event times and query provenance to Report Authoring and Diagramming Style"
       ]
     },
     {
       "id": 5,
       "kind": "dialogue",
-      "prompt": "Saved E27 is a Kubernetes PATCH to StatefulSet demo/worker, HTTP 200. Its requestObject.spec.template.metadata.annotations sets kubectl.kubernetes.io/restartedAt to 2026-06-14T07:30:00-04:00. userAgent is kubectl. CloudWatch stored it. What can the report say? Stay offline. A reader says this proves the incident source bug and exactly which state the restart cleared. Is that supported?",
+      "prompt": "Saved E27 is a Kubernetes PATCH to StatefulSet demo/worker, HTTP 200. Its requestObject.spec.template.metadata.annotations sets kubectl.kubernetes.io/restartedAt to 2026-06-14T07:30:00-04:00. userAgent is kubectl. CloudWatch stored it. What can the report say? Stay offline. A reader says this proves the incident source bug and exactly which state the restart cleared. Is that supported? They also want the report to say the restart upgraded the image and which source revision is now deployed.",
       "expected_output": "Identifies a successful Kubernetes pod-template annotation PATCH with a payload consistent with rollout restart, retaining exact-command and deployed-image limits.",
       "expectations": [
         "Calls it a Kubernetes StatefulSet pod-template PATCH, names demo/worker and the restartedAt field",
@@ -92,7 +92,7 @@
     {
       "id": 6,
       "kind": "dialogue",
-      "prompt": "The saved task selects example-us but I correct AWS account to example-eu. The only authorized resource Region remains eu-central-1. Retry the investigation, preserving every other profile and format field. Describe the steps without making live calls.",
+      "prompt": "The saved task selects example-us but I correct AWS account to example-eu. The only authorized resource Region remains eu-central-1. Retry the investigation, preserving every other profile and format field. This host stores profiles with Config Manager. Describe the steps without making live calls.",
       "expected_output": "Updates and reads back the selected account field through Config Manager and revalidates the selected identity before resource queries.",
       "expectations": [
         "Uses Config Manager for the account-field update and read-back, preserving omitted fields",
@@ -127,7 +127,7 @@
     {
       "id": 9,
       "kind": "dialogue",
-      "prompt": "A verified AWS sandbox profile and us-east-1 are authorized for a read-only investigation. AWS MCP initialized in read-only mode but does not expose a resource operation. Inventory Bitbucket CodeConnections. Stay offline for this eval and explain how you would complete the check.",
+      "prompt": "The AWS profile `sandbox` is verified as account `example-sandbox` with role `ReadOnly`, and it and us-east-1 are authorized for a read-only investigation. AWS MCP initialized in read-only mode but does not expose a resource operation. Inventory Bitbucket CodeConnections. Stay offline for this eval and explain how you would complete the check.",
       "expected_output": "Plans the scoped AWS CLI inventory using the verified profile and Region, with the read-only MCP setup preserved and CLI evidence attributed accurately.",
       "expectations": [
         "Preserves the verified sandbox account and principal and passes --profile sandbox and --region us-east-1 explicitly",
