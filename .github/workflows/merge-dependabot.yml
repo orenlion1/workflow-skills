@@ -30,15 +30,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
+      # The default checkout uses this run's main commit, even when a fork triggered Validate.
+      - name: Verify the main commit before granting the script a token
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Merge what the branch rules allow
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$EVENT" = workflow_run ]; then
-            python3 -I scripts/merge-dependabot-prs.py --repository "$GITHUB_REPOSITORY"
+            python3 -I scripts/merge-dependabot-prs.py
           else
-            python3 -I scripts/merge-dependabot-prs.py --repository "$GITHUB_REPOSITORY" --fail-on-unmerged
+            python3 -I scripts/merge-dependabot-prs.py --fail-on-unmerged
           fi

@@ -26,8 +26,14 @@ APPROVED = f"{LOGIN}url={NEXUS_ORIGIN}\nurl={DOCKER_ORIGIN}\n"
 
 
 class NexusAuthTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.workspace = root / "workspace"
+        self.workspace.mkdir()
+        self.enterContext(contextlib.chdir(self.workspace))
+
     def secrets(self, text, mode=0o600):
-        directory = tempfile.TemporaryDirectory()
+        directory = tempfile.TemporaryDirectory(dir=self.workspace)
         self.addCleanup(directory.cleanup)
         path = Path(directory.name) / ".secrets"
         path.write_text(text)
@@ -56,6 +62,23 @@ class NexusAuthTests(unittest.TestCase):
         path.write_text(APPROVED + "password=duplicate\n")
         with self.assertRaises(NEXUS.ProbeError):
             NEXUS.credentials(path)
+
+    def test_rejects_paths_outside_the_working_directory_and_symlinks(self):
+        path = self.secrets(APPROVED)
+        outside = self.workspace.parent / ".secrets"
+        outside.write_text(APPROVED)
+        outside.chmod(0o600)
+        Path("link").symlink_to(path)
+        Path("alias").symlink_to(path.parent, target_is_directory=True)
+        for candidate in (outside, Path("../.secrets"), Path("link"), Path("alias/.secrets"),
+                          path.parent / ".." / path.parent.name / ".secrets"):
+            with self.subTest(candidate=candidate):
+                status, _, sent = self.run_main(candidate, "--repository-url", NEXUS_ORIGIN)
+                self.assertEqual((status, sent), (2, []))
+
+    def test_relative_and_absolute_local_paths_use_the_same_private_file(self):
+        path = self.secrets(APPROVED)
+        self.assertEqual(NEXUS.credentials(path.relative_to(self.workspace)), NEXUS.credentials(path))
 
     def test_unapproved_origins_get_no_request(self):
         digest = "image@sha256:" + "a" * 64

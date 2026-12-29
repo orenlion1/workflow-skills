@@ -62,9 +62,29 @@ def image_path(value):
     return f"/v2/{repository}/manifests/{digest}", digest
 
 
+def open_local_file(path):
+    """Open each component relative to its verified parent, without following links."""
+    if path.is_absolute():
+        path = path.relative_to(Path.cwd())
+    if not path.parts or ".." in path.parts:
+        raise ProbeError("Select a credential file within the working directory.")
+    if os.open not in os.supports_dir_fd or not hasattr(os, "O_NOFOLLOW"):
+        raise ProbeError("This platform cannot safely open local credential files.")
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    directory = os.open(".", directory_flags)
+    try:
+        for part in path.parts[:-1]:
+            child = os.open(part, directory_flags, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        return os.open(path.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=directory)
+    finally:
+        os.close(directory)
+
+
 def read_private(path):
     """Check and read one open file, so it cannot be swapped between the two steps."""
-    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    descriptor = open_local_file(path)
     with os.fdopen(descriptor, "rb") as stream:
         status = os.fstat(stream.fileno())
         if not stat.S_ISREG(status.st_mode):

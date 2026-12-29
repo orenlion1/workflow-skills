@@ -3,6 +3,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import unittest
@@ -36,8 +37,19 @@ class MergeDependabotPullRequests(unittest.TestCase):
             return ''
 
         with (patch.object(MERGE, 'gh', gh), contextlib.redirect_stdout(shown),
-              patch('sys.argv', ['merge', '--repository', 'example/repo', *arguments])):
+              patch.dict(os.environ, {'GITHUB_REPOSITORY': 'example/repo'}),
+              patch('sys.argv', ['merge', *arguments])):
             return MERGE.main(), merges, shown.getvalue()
+
+    def test_only_a_valid_runner_repository_can_reach_gh(self):
+        for repo in ('', '--help', 'repo', 'org/..', 'other.host/org/repo', 'org/repo?query'):
+            with (self.subTest(repo=repo), patch.dict(os.environ, {'GITHUB_REPOSITORY': repo}),
+                  patch('sys.argv', ['merge']), patch.object(MERGE, 'gh') as gh,
+                  contextlib.redirect_stderr(io.StringIO())):
+                with self.assertRaises(SystemExit) as error:
+                    MERGE.main()
+                self.assertEqual(error.exception.code, 2)
+                gh.assert_not_called()
 
     def test_a_passing_pull_request_merges_at_the_checked_commit(self):
         for state in ('CLEAN', 'UNSTABLE', 'BLOCKED'):
@@ -86,7 +98,12 @@ class MergeDependabotPullRequests(unittest.TestCase):
 
     def test_the_workflow_runs_only_trusted_code_and_alerts_on_the_schedule(self):
         text = (ROOT / '.github/workflows/merge-dependabot.yml').read_text(encoding='utf-8')
-        self.assertIn('ref: ${{ github.sha }}', text)
+        self.assertIn("if: github.ref == 'refs/heads/main'", text)
+        self.assertNotIn('ref:', text)
+        self.assertNotIn('repository:', text)
+        self.assertLess(text.index('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'),
+                        text.index('python3 -I'))
+        self.assertNotIn('--repository', text)
         self.assertIn('persist-credentials: false', text)
         self.assertIn('schedule:', text)
         self.assertNotIn('pull_request', text)
