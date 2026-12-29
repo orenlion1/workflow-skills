@@ -20,6 +20,10 @@ updates:
     groups:
       pip-updates:
         patterns: ["*"]
+    ignore:
+      # 2.x needs onnxruntime, which has no Python 3.15 wheel; CI tests on 3.15.
+      - dependency-name: pymupdf
+        versions: [">=2"]
   - package-ecosystem: npm
     directory: /.github/skill-eval-image
     schedule:
