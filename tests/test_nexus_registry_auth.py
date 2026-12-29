@@ -76,6 +76,20 @@ class NexusAuthTests(unittest.TestCase):
                 status, _, sent = self.run_main(candidate, "--repository-url", NEXUS_ORIGIN)
                 self.assertEqual((status, sent), (2, []))
 
+    def test_default_file_in_the_working_directory(self):
+        self.secrets(APPROVED).rename(".secrets")
+        with (patch("sys.argv", ["nexus_auth.py", "--repository-url", NEXUS_ORIGIN]),
+              patch.object(NEXUS, "request", return_value=(401, b"")) as request,
+              contextlib.redirect_stdout(io.StringIO())):
+            self.assertEqual(NEXUS.main(), 1)
+            self.assertEqual(request.call_count, 2)
+
+    def test_selection_requires_an_exact_name_and_a_regular_file(self):
+        path = self.secrets(APPROVED)
+        for candidate in (path.parent, path.with_name(".secret"), path.with_name(".SECRETS")):
+            with self.subTest(candidate=candidate), self.assertRaises(NEXUS.ProbeError):
+                NEXUS.credentials(candidate)
+
     def test_relative_and_absolute_local_paths_use_the_same_private_file(self):
         path = self.secrets(APPROVED)
         self.assertEqual(NEXUS.credentials(path.relative_to(self.workspace)), NEXUS.credentials(path))
