@@ -1,0 +1,40 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions-updates:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directories:
+      - /.github
+      - /skills/publish-it/scripts
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      pip-updates:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /.github/skill-eval-image
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-updates:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /.github/skill-eval-image
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      docker-updates:
+        patterns: ["*"]
