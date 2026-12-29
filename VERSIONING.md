@@ -31,15 +31,16 @@ Use the next patch unless the user supplies a greater stable version. Refuse exi
 tags/releases and require the current version to match the greatest reachable stable tag.
 `Tests` passes only when both the test suite and the AWS Emulator tests pass.
 Commit reviewed files on `release/<version>` and open a PR. Require `Tests`, `Skill Quality Gate`,
-`Secret scan`, `Institutional policy` and `CodeQL` on the exact reviewed head. Re-read checks, review
+`Secret scan`, `Institutional policy`, `Trusted institutional data`, `CodeQL` and
+`SonarCloud Code Analysis` on the exact reviewed head. Re-read checks, review
 threads, mergeability and protection immediately before
 `gh pr merge --squash --match-head-commit <reviewed-head>`; never bypass protections.
 
 ## Tag and publication
 
 Fast-forward main to the verified merge, rerun local checks on that clean revision and wait for
-all four checks on the merged SHA. Create an annotated tag equal to VERSION on that SHA, push
-it and compare the remote tag object and peeled commit. Tags cannot be updated or deleted.
+all required checks, including SonarCloud, on the merged SHA. Create an annotated tag equal to
+VERSION on that SHA, push it and compare the remote tag object and peeled commit. Tags cannot be updated or deleted.
 Require the push-triggered `Verify Release` and `Security` workflows to succeed on the exact
 tag and SHA. `Verify Release` validates metadata, package boundaries, tests and the skill gate.
 

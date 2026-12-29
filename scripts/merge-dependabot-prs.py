@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -56,18 +57,19 @@ def attempt(repository, number):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY'))
     parser.add_argument('--fail-on-unmerged', action='store_true',
                         help='Exit 1 when a pull request needs a person, so GitHub emails about the run')
     args = parser.parse_args()
-    if not args.repository:
-        parser.error('--repository is required')
-    pulls = json.loads(gh('pr', 'list', '--repo', args.repository, '--base', 'main', '--state', 'open',
+    repository = os.environ.get('GITHUB_REPOSITORY', '')
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+', repository) \
+            or repository.split('/')[1] in ('.', '..'):
+        parser.error('GITHUB_REPOSITORY must be an owner/repository pair')
+    pulls = json.loads(gh('pr', 'list', '--repo', repository, '--base', 'main', '--state', 'open',
                           '--limit', '100', '--json', 'number,author'))
     unmerged = False
     for number in sorted(pull['number'] for pull in pulls if pull['author']['login'] == BOT):
         try:
-            settled, message = attempt(args.repository, number)
+            settled, message = attempt(repository, number)
         except subprocess.TimeoutExpired:
             settled, message = False, 'GitHub did not answer in time'
         except subprocess.CalledProcessError as error:

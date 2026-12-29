@@ -46,6 +46,10 @@ to `main` until CodeQL has analyzed the change, and while it adds an error-level
 security alert rated high or critical. Dismiss a false positive on GitHub with a reason. Remove
 the ruleset before making the repository private, because CodeQL may stop running there.
 
+The **Require SonarCloud** ruleset requires the SonarQube Cloud app's `SonarCloud Code Analysis`
+check on each pull request to `main`. Review findings against the affected code and verify the
+branch analysis after merging. A passing pull request only covers changes relative to its base.
+
 Replacement refs, local secret files and any Gitleaks version other than 8.30.1 fail the scans.
 
 ## Dependabot merges
