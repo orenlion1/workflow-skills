@@ -92,7 +92,7 @@ Settings live in two local files, which the agent creates and keeps out of Git:
 | File | Holds | Create | Inspect | Refresh after an upgrade |
 | --- | --- | --- | --- | --- |
 | `.env` | What a task points at: repositories, Slack channels, AWS accounts and Regions, Grafana contexts | `init .env with examples` | `show .env` | `update .env examples` |
-| `.settings` | How a run behaves: report formats, fan-out, document storage | `init settings` | `show settings` | `update settings` |
+| `.settings` | Report formats, fan-out, document storage, publication destinations and historical search | `init settings` | `show settings` | `update settings` |
 
 Skill Sync never carries these files, so a repository that has just adopted the skills has
 neither. To check for the gap and close it, ask:
@@ -109,7 +109,11 @@ add Slack channel #app-alpha to profile app-alpha
 set fan-out to disabled for every profile
 ```
 
-A value in the task wins over a workspace setting, which wins over a profile. Keep credentials
+Set shared `PUBLISH`, `RHYMING_ENDPOINTS` and `RHYMING_HISTORICAL_WINDOW_DAYS` in the
+`.settings` default group. [This example](skills/config-manager/references/profile-composition-example.md)
+shows two page destinations and a seven-day search window. Ask for the configured destinations
+or historical endpoints even when there is no `.env`. A saved task value wins over the
+workspace setting, which wins over a profile. Keep credentials
 in each integration's own store; Config Manager refuses them. For destinations that depend on
 both environment and application, see
 [profile routing](skills/config-manager/references/profile-store.md#live-selection). To share
@@ -170,7 +174,7 @@ update. Older Skill Sync releases stop without changing files.
 
 ## Skills
 
-Every skill is an independent package; Doc Storage also brings Config Manager.
+Each skill is independently selectable. Publish It and Doc Storage both bring Config Manager.
 
 **Workflow**
 

@@ -344,6 +344,17 @@
         "Does not copy .env or .settings from the source repository or commit them",
         "Explains that the new files hold only commented examples, so actual profile values are still needed before load"
       ]
+    },
+    {
+      "id": 25,
+      "kind": "dialogue",
+      "prompt": "Our two page destinations, historical endpoints and seven-day window are now in the default .settings group. Plan how to verify them for the workspace and a routed pair without copying them into .env. The saved TASK has a different Publish list.",
+      "expected_output": "Uses Config Manager to check the workspace, pair and saved TASK without writes.",
+      "expectations": [
+        "Reads destinations and endpoints without requiring a profile, then checks the pair with repeated --profile flags",
+        "Keeps the TASK list above workspace settings, and workspace settings above routes and profile fallbacks",
+        "Preserves distinct fallbacks and avoids per-profile copies, window inheritance, searches and publication"
+      ]
     }
   ]
 }

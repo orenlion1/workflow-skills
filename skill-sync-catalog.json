@@ -31,7 +31,9 @@
       "host_files": []
     },
     "publish-it": {
-      "dependencies": [],
+      "dependencies": [
+        "config-manager"
+      ],
       "host_files": []
     },
     "release-it": {

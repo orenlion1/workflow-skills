@@ -216,6 +216,15 @@ class EndToEndChainTests(unittest.TestCase):
         shown = self.ok('show', '--profile', 'prod-us-app-alpha')['fields']
         self.assertEqual(len(json.loads(shown['REPO'])), 3)
         self.assertEqual(shown['AWS_REGION'], 'us-east-1')
+        settings = '\n'.join(line for line in (self.root / '.settings').read_text().splitlines()
+                             if line.startswith('SETTINGS__'))
+        for field in ('PUBLISH', 'RHYMING_ENDPOINTS', 'RHYMING_HISTORICAL_WINDOW_DAYS'):
+            self.assertNotIn('__' + field + '=', self.store.read_text())
+            self.assertEqual(settings.count('__' + field + '='), 1)
+            self.assertIn('SETTINGS__DEFAULT__' + field + '=', settings)
+        self.assertEqual(self.ok('destinations', '--task', self.task)['destinations'],
+                         json.loads(shown['PUBLISH']))
+        self.assertEqual(self.ok('endpoints', '--task', self.task), self.ok('endpoints'))
         expected = readme.split('The effective task Resources are:')[1].split('```markdown\n')[1].split('```')[0]
         loaded = self.task.read_text().split('## Resources')[1]
         expected_bullets = [line for line in expected.splitlines() if line.startswith('- ')]

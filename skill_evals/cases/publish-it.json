@@ -285,6 +285,17 @@
         "Hydrates once and verifies the selected snapshot before either page, stopping both pages if storage fails",
         "Reuses identical verified work on retry and skips both steps when disabled"
       ]
+    },
+    {
+      "id": 22,
+      "kind": "dialogue",
+      "prompt": "Plan publication of a saved report. The TASK has no Publish entry. Our .settings has two default Publish URLs, a Confluence history endpoint and a document repository. There is no .env. What would change if the TASK named only one page?",
+      "expected_output": "Resolves the configured page list without a profile and keeps historical search and archival separate.",
+      "expectations": [
+        "Uses Config Manager destinations without --profile and identifies the two configured targets in order",
+        "Confirms placement and audiences before writes and treats a saved TASK list as a replacement",
+        "Never treats search endpoints or storage as page targets, runs a search or assumes transfer authority"
+      ]
     }
   ]
 }
