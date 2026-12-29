@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local .env resource-profile store whose schema comes from the TASK template."""
+"""Local .env profiles and .settings groups derived from the host TASK template."""
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
 
 SCHEMA = 'config-manager/v1'
@@ -247,7 +248,7 @@ def parse_template(text):
                                max_bytes=MAX_RESOURCE_LIST_BYTES)
     if HISTORICAL_WINDOW in fields:
         fields[HISTORICAL_WINDOW].update(
-            type='positive-integer-days', default=DEFAULT_HISTORICAL_WINDOW_DAYS,
+            type='positive-integer-days', default=DEFAULT_HISTORICAL_WINDOW_DAYS, resource=False,
             render_requires='RHYMING_ENDPOINTS')
     for key, default in SETTING_DEFAULTS.items():
         if key in fields:
@@ -928,7 +929,8 @@ def command_set(arguments, context):
         raise ProfileError('edit linked workflow settings with settings-set')
     inherited = inheritance(values[INHERIT], schema)[1] if INHERIT in values else []
     legacy = SETTINGS_LINK not in values and not workspace and arguments.route_for is None
-    if (legacy and values and HISTORICAL_WINDOW in schema['fields'] and HISTORICAL_WINDOW not in cleared
+    if (legacy and values and not context['settings_exists'] and not arguments.settings_file
+            and HISTORICAL_WINDOW in schema['fields'] and HISTORICAL_WINDOW not in cleared
             and HISTORICAL_WINDOW not in inherited and HISTORICAL_WINDOW not in workspace
             and (not existing or 'RHYMING_ENDPOINTS' in values)):
         values.setdefault(HISTORICAL_WINDOW, DEFAULT_HISTORICAL_WINDOW_DAYS)
@@ -1153,20 +1155,15 @@ def command_render(arguments, context):
     return None
 
 
-def command_endpoints(arguments, context):
-    """Read only selected, validated endpoint resources; do not authenticate or query."""
-    require_ignored(context['root'], context['env_path'])
-    known, unknown = resolve_selection(arguments.profile, context)
-    if unknown:
-        raise ProfileError('profile has unknown fields; verify the intended template')
-    value = known.get('RHYMING_ENDPOINTS')
-    return {**selection_label(arguments.profile),
-            'endpoints': validate_rhyming_endpoints(value) if value else [],
-            'historical_window_days': int(known.get(HISTORICAL_WINDOW,
-                                                   DEFAULT_HISTORICAL_WINDOW_DAYS)) if value else None}
+class TaskResources(NamedTuple):
+    path: Path
+    lines: list[str]
+    section: slice
+    trailing_newline: bool
+    values: dict[str, str]
 
 
-def command_load(arguments, context):
+def read_task_resources(arguments, context):
     task_path = Path(arguments.task)
     if not task_path.is_absolute():
         task_path = context['root'] / task_path
@@ -1175,22 +1172,65 @@ def command_load(arguments, context):
     text = read_text(task_path, 'task', MAX_TASK_BYTES)
     lines = text.splitlines()
     start, end = section_bounds(lines, 'task')
-    section = lines[start + 1:end]
-    task_values, _ = task_fields(section, context['schema'])
+    section = slice(start + 1, end)
+    task_values, _ = task_fields(lines[section], context['schema'])
+    return TaskResources(task_path, lines, section, text.endswith('\n'), task_values)
+
+
+def destination_settings(arguments, context):
+    """Use only the selected stores and let explicit TASK fields replace settings."""
+    schema = context['schema']
+    task = read_task_resources(arguments, context).values if arguments.task is not None else {}
+    if not arguments.profile:
+        workspace = workspace_settings(schema)
+        values = {**workspace, **task}
+        sources = dict.fromkeys(workspace, 'settings:' + DEFAULT_SETTINGS_GROUP)
+    else:
+        require_ignored(context['root'], context['env_path'])
+        sources = {}
+        values, unknown = resolve_selection(arguments.profile, context, task, sources)
+        if unknown:
+            raise ProfileError('profile has unknown fields; verify the intended template')
+    sources.update(dict.fromkeys(task, 'task'))
+    return values, sources
+
+
+def command_destinations(arguments, context):
+    """Return only the configured Publish entries, preserving their order."""
+    values, sources = destination_settings(arguments, context)
+    value = values.get('PUBLISH')
+    return {'destinations': resource_values(value, 'PUBLISH') if value else [],
+            'source': sources.get('PUBLISH', 'unset')}
+
+
+def command_endpoints(arguments, context):
+    """Read only selected, validated endpoint resources; do not authenticate or query."""
+    known, _ = destination_settings(arguments, context)
+    value = known.get('RHYMING_ENDPOINTS')
+    selection = selection_label(arguments.profile) if arguments.profile else {}
+    return {**selection,
+            'endpoints': validate_rhyming_endpoints(value) if value else [],
+            'historical_window_days': int(known.get(HISTORICAL_WINDOW,
+                                                   DEFAULT_HISTORICAL_WINDOW_DAYS)) if value else None}
+
+
+def command_load(arguments, context):
+    task = read_task_resources(arguments, context)
+    task_path, section, task_values = task.path, task.lines[task.section], task.values
     task_values.update(explicit_fields(arguments.field, context['schema']))
     known, unknown = resolve_selection(arguments.profile, context, task_values)
     bullets = render_section(context['schema'], known)
-    toggles = {squash(bullet['label']) for bullet in context['schema']['bullets']
-               if bullet['keys'][0] in SETTING_DEFAULTS}
+    settings = {squash(field['label']) for field in context['schema']['fields'].values()
+                if field.get('resource') is False}
     supplied = supplied_values([line for _, line in active_lines(section)
-                                if squash(line[2:].split(':', 1)[0]) not in toggles])
+                                if squash(line[2:].split(':', 1)[0]) not in settings])
     if supplied and not arguments.replace:
         raise ProfileError('task Resources already supplies ' + ', '.join(supplied) +
                            '; re-run with --replace to rewrite while preserving user fields')
     section = replace_resource_bullets(section, bullets, context['schema'])
     resources = [line for _, line in active_lines(section) if line.startswith('- ')]
-    updated = lines[:start + 1] + section + lines[end:]
-    body = '\n'.join(updated) + ('\n' if text.endswith('\n') or not text else '')
+    task.lines[task.section] = section
+    body = '\n'.join(task.lines) + ('\n' if task.trailing_newline else '')
     result = {**selection_label(arguments.profile), 'task': str(task_path), 'fields': known,
               'unknown_fields': unknown, 'resources': resources, 'replaced': bool(supplied),
               'dry_run': arguments.dry_run}
@@ -1625,8 +1665,8 @@ SETTING_HELP = {
     GENERATE_PDF: 'Generate the PDF report.',
     HYDRATE_AND_STORE_ON_PUBLISH: 'Prepare a verified TASK and archive before publishing. Requires a store and authorization.',
     'DOCUMENT_STORAGE': 'Archive destination. Replace this synthetic URL before enabling.',
-    'PUBLISH': 'Confluence or Grafana Page destination.',
-    'RHYMING_ENDPOINTS': 'Historical search destinations as a JSON array.',
+    'PUBLISH': 'Page destinations in order. Replace these synthetic URLs before enabling.',
+    'RHYMING_ENDPOINTS': 'Historical search endpoints. Replace these synthetic targets before enabling.',
     HISTORICAL_WINDOW: 'Days to search when historical endpoints are configured.',
 }
 HELPER_COMMAND = 'python3 -B skills/config-manager/scripts/profile_env.py --repository-root . '
@@ -1702,7 +1742,11 @@ def example_block(settings, fields, existing=''):
     if settings:
         prefix = settings_namespace(DEFAULT_SETTINGS_GROUP)
         examples = {**SETTING_DEFAULTS, HISTORICAL_WINDOW: DEFAULT_HISTORICAL_WINDOW_DAYS,
-                    'DOCUMENT_STORAGE': 'https://github.com/example-org/investigation-docs'}
+                    'DOCUMENT_STORAGE': 'https://github.com/example-org/investigation-docs',
+                    'PUBLISH': '["https://example.atlassian.net/wiki/spaces/OPS/pages/123",'
+                               '"https://example.grafana.net/a/grafana-assistant-app/pages?folder=demo"]',
+                    'RHYMING_ENDPOINTS': '[{"id":"prior","kind":"confluence",'
+                                          '"target":"https://example.atlassian.net/wiki/spaces/OPS/pages/456"}]'}
         header = ('# Workspace defaults. Or edit by hand: uncomment only the overrides you want.\n'
                   '# Toggles accept enabled or disabled. Destinations have no default.')
     else:
@@ -1953,6 +1997,7 @@ COMMANDS = {'schema': command_schema, 'list': command_list, 'show': command_show
             'set': command_set, 'remove': command_remove, 'init': command_init,
             'remove-env': command_remove_env, 'ignore': command_ignore, 'setup': command_setup,
             'render': command_render, 'load': command_load, 'endpoints': command_endpoints,
+            'destinations': command_destinations,
             'compose': command_compose, 'lint': command_lint,
             'settings-show': command_settings_show, 'settings-init': command_examples,
             'settings-update': command_examples, 'update-env': command_examples,
@@ -1969,11 +2014,11 @@ def build_parser():
     subparsers = parser.add_subparsers(dest='command', required=True)
     for command in COMMANDS:
         sub = subparsers.add_parser(command)
-        if command == 'settings-show':
+        if command in {'settings-show', 'destinations', 'endpoints'}:
             sub.add_argument('--profile', action='append')
         if command == 'init':
             sub.add_argument('--examples', action='store_true')
-        if command in {'show', 'render', 'load', 'endpoints'}:
+        if command in {'show', 'render', 'load'}:
             sub.add_argument('--profile', required=True, action='append',
                              help='repeat for live composition without a saved profile')
         if command in {'set', 'remove'}:
@@ -2001,8 +2046,8 @@ def build_parser():
         if command in {'set', 'load', 'compose', 'settings-set'}:
             sub.add_argument('--replace', action='store_true',
                              help='discard values this command would otherwise preserve')
-        if command == 'load':
-            sub.add_argument('--task', required=True)
+        if command in {'load', 'destinations', 'endpoints'}:
+            sub.add_argument('--task', required=command == 'load')
         if command == 'lint':
             sub.add_argument('--profile', help='limit store findings to one profile')
             sub.add_argument('--task', help='also lint this task\'s Resources section')
@@ -2016,7 +2061,7 @@ def build_parser():
         if command == 'remove-env':
             sub.add_argument('--force', action='store_true',
                              help='delete the store even though it holds unmanaged keys')
-        if command not in {'schema', 'list', 'show', 'render', 'endpoints', 'settings-list', 'settings-show',
+        if command not in {'schema', 'list', 'show', 'render', 'endpoints', 'destinations', 'settings-list', 'settings-show',
                            'migrate-settings'}:
             sub.add_argument('--dry-run', action='store_true')
     return parser
@@ -2076,7 +2121,7 @@ def store_path(root, value):
 def workspace_only(arguments):
     """Settings commands that never depend on the profile store."""
     return (arguments.command in {'settings-list', 'settings-init', 'settings-update'}
-            or arguments.command == 'settings-show' and not arguments.profile)
+            or arguments.command in {'settings-show', 'endpoints', 'destinations'} and not arguments.profile)
 
 
 def build_context(arguments):
@@ -2085,7 +2130,7 @@ def build_context(arguments):
     template = host_template(root, arguments.template)
     lines, managed, exists = ([], {}, False) if workspace_only(arguments) else load_store(env_path)
     if not exists and getattr(arguments, 'profile', None) and arguments.command in {
-            'show', 'render', 'endpoints', 'load', 'compose', 'settings-show'}:
+            'show', 'render', 'endpoints', 'destinations', 'load', 'compose', 'settings-show'}:
         raise ProfileError('profile store does not exist: ' + env_path.relative_to(root).as_posix()
                            + '; run ' + ('setup' if env_path == root / '.env' else 'init')
                            + ' to create it, then add the profile')

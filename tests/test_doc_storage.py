@@ -332,6 +332,21 @@ class DocStorageTests(unittest.TestCase):
                 self.manifest.write_text(json.dumps(dict(manifest, archive_prefix=prefix)), encoding='utf-8')
                 self.storage('verify', '--manifest', self.manifest, expected=2)
 
+    def test_page_and_history_defaults_never_select_an_archive(self):
+        self.write(self.source, '.gitignore', b'.env\n.settings\n')
+        with (self.source / 'templates/TASK.md').open('a') as template:
+            template.write('- Publish: `<pages>`\n- Rhyming endpoints: `<json>`\n'
+                           '- Rhyming historical window days: `<days>`\n')
+        defaults = ('settings-set', '--group', 'default', '--field')
+        self.command(PROFILE, *defaults, 'PUBLISH=https://example.atlassian.net/wiki/spaces/OPS',
+                     '--field', 'RHYMING_ENDPOINTS=[{"id":"prior","kind":"repository",'
+                     '"provider":"github","target":"https://github.com/example-org/archive"}]',
+                     '--field', 'RHYMING_HISTORICAL_WINDOW_DAYS=7')
+        self.assertIn('default settings group', self.command(STORAGE, 'resolve', expected=2)['error'])
+        self.command(PROFILE, *defaults, 'DOCUMENT_STORAGE=' + self.target.as_uri())
+        self.assertEqual(self.command(STORAGE, 'resolve')['root'], str(self.target))
+        self.assertFalse((self.source / '.env').exists())
+
     def test_workspace_settings_select_the_store_without_a_profile_store(self):
         self.write(self.source, '.gitignore', b'.env\n.settings\n')
         self.assertIn('default settings group', self.command(STORAGE, 'resolve', expected=2)['error'])

@@ -149,6 +149,82 @@ class ProfileStoreTests(unittest.TestCase):
         self.assertEqual(before, self.store.read_bytes())
         self.assertFalse((self.root / '.settings').exists())
 
+    def test_workspace_destinations_and_history_without_env(self):
+        self.ok('ignore', '--settings')
+        pages = ['https://example.atlassian.net/wiki/spaces/OPS/pages/123',
+                 'https://example.grafana.net/a/grafana-assistant-app/pages?folder=reports']
+        endpoints = [{'id': 'prior', 'kind': 'confluence', 'target': pages[0]},
+                     {'id': 'search', 'kind': 'grafana-assistant-search',
+                      'context': 'demo', 'target': 'prior investigations'},
+                     {'id': 'docs', 'kind': 'repository', 'provider': 'github',
+                      'target': 'https://github.com/example-org/example-docs'}]
+        args = ('settings-set', '--group', 'default', '--field', 'PUBLISH=' + json.dumps(pages),
+                '--field', 'RHYMING_ENDPOINTS=' + json.dumps(endpoints),
+                '--field', 'RHYMING_HISTORICAL_WINDOW_DAYS=7')
+        self.ok(*args)
+        self.assertFalse(self.store.exists())
+        self.assertEqual(self.ok('destinations'), {'destinations': pages, 'source': 'settings:default'})
+        self.store.write_text("PROFILE__BROKEN__REPO='unfinished\n")
+        settings = self.root / '.settings'
+        before = self.store.read_bytes(), settings.read_bytes()
+        self.assertEqual(self.ok('endpoints'), {'endpoints': endpoints, 'historical_window_days': 7})
+        self.assertEqual(self.ok('destinations')['destinations'], pages)
+        self.assertEqual(before, (self.store.read_bytes(), settings.read_bytes()))
+        self.fails('destinations', '--profile', 'missing')
+        self.fails('endpoints', '--profile', 'missing')
+
+    def test_workspace_values_win_over_fallbacks_and_routes_until_task_override(self):
+        self.ignore_and_init()
+        self.ok('ignore', '--settings')
+        fallback = 'https://example.atlassian.net/wiki/spaces/OLD'
+        shared = 'https://example.atlassian.net/wiki/spaces/ALL'
+        routed = '[{"id":"route","kind":"slack","target":"#route"}]'
+        history = '[{"id":"history","kind":"slack","target":"#history"}]'
+        self.ok('set', '--profile', 'east', '--field', 'REPO=infra', '--field', 'PUBLISH=' + fallback,
+                '--field', 'RHYMING_HISTORICAL_WINDOW_DAYS=14')
+        self.ok('set', '--profile', 'app', '--field', 'REPO=service',
+                '--field', 'RHYMING_HISTORICAL_WINDOW_DAYS=14')
+        self.ok('set', '--profile', 'app', '--route-for', 'east', '--field', 'RHYMING_ENDPOINTS=' + routed)
+        original = self.store.read_bytes()
+        self.ok('settings-set', '--group', 'default', '--field', 'PUBLISH=' + shared,
+                '--field', 'RHYMING_ENDPOINTS=' + history, '--field', 'RHYMING_HISTORICAL_WINDOW_DAYS=7')
+        pair = ('--profile', 'east', '--profile', 'app')
+        self.assertEqual(self.ok('destinations', *pair)['destinations'], [shared])
+        self.assertEqual(self.ok('endpoints', *pair)['endpoints'], json.loads(history))
+        self.assertEqual(self.ok('endpoints', *pair)['historical_window_days'], 7)
+        task = self.root / 'TASK.md'
+        task.write_text('## Resources\n- Rhyming historical window days: `21`\n')
+        loaded = self.ok('load', *pair, '--task', task)
+        self.assertFalse(loaded['replaced'])
+        self.assertEqual(self.ok('endpoints', '--task', task),
+                         {'endpoints': json.loads(history), 'historical_window_days': 21})
+        task.write_text('## Resources\n- Publish: `one`\n- Publish: `two`\n'
+                        '- Rhyming endpoints: `' + routed + '`\n- Rhyming historical window days: `21`\n')
+        before = task.read_bytes()
+        self.assertEqual(self.ok('destinations', *pair, '--task', task)['destinations'], ['one', 'two'])
+        self.assertEqual(self.ok('destinations', '--task', task)['source'], 'task')
+        selection = self.ok('endpoints', *pair, '--task', task)
+        self.assertEqual((selection['endpoints'], selection['historical_window_days']), (json.loads(routed), 21))
+        self.assertEqual(task.read_bytes(), before)
+        task.write_text('## Resources\n- Publish: `one`\n- Publish: `one`\n')
+        self.fails('destinations', '--task', task)
+        self.ok('settings-remove', '--group', 'default')
+        self.assertEqual(self.ok('destinations', *pair)['destinations'], [fallback])
+        self.assertEqual(self.ok('endpoints', *pair)['endpoints'], json.loads(routed))
+        self.assertEqual(self.ok('endpoints', *pair)['historical_window_days'], 14)
+        self.assertEqual(self.store.read_bytes(), original)
+
+    def test_empty_split_store_does_not_seed_profile_windows(self):
+        self.ok('setup')
+        self.ok('set', '--profile', 'app', '--field', 'REPO=service')
+        self.assertNotIn('__RHYMING_HISTORICAL_WINDOW_DAYS=', self.store.read_text())
+        self.assertEqual(self.ok('destinations'), {'destinations': [], 'source': 'unset'})
+        self.ok('settings-set', '--group', 'default', '--field', 'RHYMING_HISTORICAL_WINDOW_DAYS=30')
+        self.assertEqual(self.ok('endpoints'), {'endpoints': [], 'historical_window_days': None})
+        self.assertNotIn('historical window', self.ok('render', '--profile', 'app'))
+        self.fails('endpoints', '--profile', 'absent')
+        self.fails('destinations', '--profile', 'absent')
+
     def test_workspace_settings_apply_without_links_and_keep_explicit_task_precedence(self):
         self.ignore_and_init()
         self.ok('ignore', '--settings')
@@ -632,8 +708,13 @@ class ProfileStoreTests(unittest.TestCase):
                 self.assertIn("DOCUMENT_STORAGE='https://github.com/example-org/investigation-docs'", body)
                 for key, value in pm.SETTING_DEFAULTS.items():
                     self.assertIn("SETTINGS__DEFAULT__" + key + "='" + value + "'", body)
-                self.assertNotIn('__PUBLISH=', body)
-                self.assertNotIn('__RHYMING_ENDPOINTS=', body)
+                for field in ('PUBLISH', 'RHYMING_ENDPOINTS'):
+                    prefix = '# SETTINGS__DEFAULT__' + field + "='"
+                    value = next(line for line in body.splitlines() if line.startswith(prefix))
+                    self.assertEqual(pm.check_field(field, value[len(prefix):-1]), value[len(prefix):-1])
+            else:
+                for field in ('PUBLISH', 'RHYMING_ENDPOINTS', pm.HISTORICAL_WINDOW):
+                    self.assertNotIn('__' + field + '=', body)
 
     def test_settings_guide_host_defaults_and_effective_profile(self):
         self.assertNotIn('DOCUMENT_STORAGE', self.ok('settings-show')['settings'])

@@ -1,8 +1,8 @@
 # Split profile and workflow settings
 
 Config Manager can read a legacy mixed `.env` or a profile store with explicit links to
-named groups in `.settings`. The TASK template still defines the accepted fields. Its
-resource and authorization semantics are independent of file placement.
+named groups in `.settings`. The `default` group needs no links. The TASK template still
+defines the accepted fields. File placement never grants authority.
 
 | Store | Fields |
 | --- | --- |
@@ -16,8 +16,10 @@ cover the default path before its first write. When using a separate `--env` pat
 coverage for that path. Real credentials still belong to their integration's credential store.
 
 `.settings` works without `.env`. `settings-list`, `settings-init`, `settings-update` and
-`settings-show` without `--profile` never read the profile store. A consumer that needs one
-workspace value, such as Doc Storage, reads it from `settings-show`.
+`settings-show` without `--profile` never read the profile store. Use `destinations` for ordered
+publication targets and `endpoints` for historical search.
+Without a profile both read only workspace settings and any supplied TASK. Doc Storage reads
+`DOCUMENT_STORAGE` independently through `settings-show`.
 
 A known setting that the host's template does not offer has no effect there. Commands ignore it,
 name it in `unsupported_settings` and keep its line when they write the file, so one file can be
@@ -47,11 +49,26 @@ values, examples, comments and unknown lines intact. They never refresh a previo
 default in place. Use `settings-show` to check current defaults. A null destination
 means none is configured. The historical window applies only with endpoints.
 
-The synthetic Document Storage URL is illustrative. Replace it with an approved store
-before uncommenting it. Publication and historical search destinations are omitted
-from the starter file. Creating examples never authorizes a transfer, query or publication.
+Replace the synthetic storage, publication and historical search examples with approved
+values before uncommenting them. Creating examples never authorizes a transfer, query or publication.
 
 ## Apply settings across the workspace
+
+Set shared page and historical search destinations once in `.settings`. Preview with
+`settings-set --group default --field FIELD=value --dry-run`, then apply the approved
+values and verify with `destinations` and `endpoints`. See the
+[worked example](profile-composition-example.md) for the full command sequence.
+
+| Workspace key | Value |
+| --- | --- |
+| `SETTINGS__DEFAULT__PUBLISH` | One page destination or an ordered JSON array of unique destinations |
+| `SETTINGS__DEFAULT__RHYMING_ENDPOINTS` | A validated JSON array of historical search endpoints |
+| `SETTINGS__DEFAULT__RHYMING_HISTORICAL_WINDOW_DAYS` | Positive integer days, normally `7`, applied only with endpoints |
+
+Do not copy shared values into each `.env` profile or add inheritance for the shared window.
+Keep distinct fallbacks and routes unless removal is requested. When retiring a redundant
+inheritance field, preserve the other selections and clear the link only if none remain.
+Changing a workspace value affects every profile. For a one-task change use `load --field`.
 
 Use the reserved `default` group for fields that should apply to every profile without
 profile links. For example, `settings-set --group default --field FAN_OUT=disabled`
