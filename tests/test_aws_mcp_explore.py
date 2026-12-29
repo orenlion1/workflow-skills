@@ -1,9 +1,13 @@
 """Boundary checks for the read-only investigation client (no AWS calls)."""
+from argparse import Namespace
 import importlib.util
 import json
 from pathlib import Path
 import shlex
+import tempfile
+from types import ModuleType
 import unittest
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location(
     "aws_mcp_explore", Path(__file__).parents[1] / "skills/aws-mcp/scripts/aws_mcp_explore.py")
@@ -124,6 +128,28 @@ class ExplorerTests(unittest.TestCase):
                     "AWS_MCP_PROXY_PROFILES"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "override"):
                 explorer.server_environment("example", "eu-central-1", {key: "value"})
+
+    def test_receipt_is_saved_when_the_reads_fail(self):
+        async def fail(args, commands, env, receipt):
+            receipt["results"].append("partial")
+            raise TimeoutError
+
+        modules = {name: ModuleType(name) for name in ("mcp", "mcp.client", "mcp.client.stdio")}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "TASK.md").write_text(
+                "## Resources\n- AWS account: `example`\n- AWS region: `eu-central-1`\n")
+            (root / "plan.json").write_text('["aws eks list-clusters"]')
+            args = Namespace(task=root / "TASK.md", plan=root / "plan.json", output=root / "out.json",
+                             profile="example", region="eu-central-1")
+            with patch.dict("sys.modules", modules), patch.dict("os.environ", {}, clear=True), \
+                    patch.object(explorer, "explore", fail), self.assertRaises(TimeoutError):
+                explorer.run(args)
+            receipt = json.loads(args.output.read_text())
+            self.assertEqual(args.output.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(receipt["failure_type"], "TimeoutError")
+        self.assertEqual(receipt["results"], ["partial"])
+        self.assertIn("finished_at", receipt)
 
 
 if __name__ == "__main__":

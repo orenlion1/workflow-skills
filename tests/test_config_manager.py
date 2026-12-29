@@ -1806,6 +1806,15 @@ class ProfileStoreTests(unittest.TestCase):
         self.ok('load', '--profile', 'one', '--task', str(task), '--replace')
         self.assertEqual(first, task.read_bytes())
 
+    def test_only_a_trailing_example_note_is_dropped(self):
+        for line, expected in (
+                ('- Label: `<x>`  (example: `a (b)`) ', '- Label: `<x>`'),
+                ('- Label: `x` (examples: a) (example: b)', '- Label: `x`'),
+                ('- Label: `x` (example: a) more', '- Label: `x` (example: a) more'),
+                ('- Label: `x` (note)', '- Label: `x` (note)')):
+            with self.subTest(line=line):
+                self.assertEqual(PROFILE_ENV.without_examples(line), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

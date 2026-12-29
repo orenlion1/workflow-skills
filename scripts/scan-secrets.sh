@@ -5,19 +5,19 @@ umask 077
 export GIT_NO_REPLACE_OBJECTS=1
 unset DISCLOSURE_PRIVATE_FINGERPRINTS GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
 
-if [ "$#" -gt 1 ]; then
+if [[ "$#" -gt 1 ]]; then
   echo 'Usage: bash scripts/scan-secrets.sh [repository]' >&2
   exit 2
 fi
 
 repository="${1:-.}"
 scanner="${GITLEAKS_BIN:-gitleaks}"
-if [ "$("$scanner" version 2>/dev/null)" != 8.30.1 ]; then
+if [[ "$("$scanner" version 2>/dev/null)" != 8.30.1 ]]; then
   echo 'Secret scan requires Gitleaks 8.30.1.' >&2
   exit 2
 fi
 git -C "$repository" rev-parse --git-dir > /dev/null
-if [ "$(git -C "$repository" rev-parse --is-shallow-repository)" != false ]; then
+if [[ "$(git -C "$repository" rev-parse --is-shallow-repository)" != false ]]; then
   echo 'Secret scan requires complete history; fetch with depth 0.' >&2
   exit 2
 fi
@@ -69,9 +69,9 @@ history_result=$?
 metadata_result=$?
 set -e
 result=0
-if [ "$history_result" -gt 1 ] || [ "$metadata_result" -gt 1 ]; then
+if [[ "$history_result" -gt 1 ]] || [[ "$metadata_result" -gt 1 ]]; then
   result=2
-elif [ "$history_result" -ne 0 ] || [ "$metadata_result" -ne 0 ]; then
+elif [[ "$history_result" -ne 0 ]] || [[ "$metadata_result" -ne 0 ]]; then
   result=1
 fi
 case "$result" in
