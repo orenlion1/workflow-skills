@@ -1,6 +1,6 @@
 {
   "catalog": "skill-ownership",
-  "commit": "e0dc1f4261205313f5fa59740157fad1a4078291",
+  "commit": "82061872b2668ebffcbf0da068f7efaa83375903",
   "files": {
     "skills/skill-ownership/LICENSE": {
       "mode": 420,
@@ -8,7 +8,7 @@
     },
     "skills/skill-ownership/SKILL.md": {
       "mode": 420,
-      "sha256": "19b72071e77a88a2f0f31507bec7552044f385660f19a0f858b60715db32f0f2"
+      "sha256": "4744397fedfb42b2c7e0861a5d0757bb6e10ca76a2856d6ccb2f9027e71ec4bd"
     },
     "skills/skill-ownership/references/carrying.md": {
       "mode": 420,
@@ -44,7 +44,7 @@
     },
     "skills/skill-ownership/scripts/audit.py": {
       "mode": 420,
-      "sha256": "609064a837db66b33eeb18c266929de13fd852510182295be04638af9391cbee"
+      "sha256": "792087f9be759576054e8610759d960596793b6614e150e7b3ff95e7af2b9f50"
     },
     "skills/skill-ownership/scripts/delegation_contract.py": {
       "mode": 493,
@@ -52,11 +52,11 @@
     },
     "skills/skill-ownership/scripts/docs_contract.py": {
       "mode": 420,
-      "sha256": "22d62da966995c8f51a3cad878cf6862711dddc9ff297c990e08e50228e54df0"
+      "sha256": "53b342ae4cdbac77f979f2a1df85a2eb4e15a744fe4606ecd9d13efcc8321c13"
     },
     "skills/skill-ownership/scripts/guardrails.py": {
       "mode": 420,
-      "sha256": "3e1f69cb0fc725effb85bd45373e51eccf9aba0f3270ca760827f6bfa4542289"
+      "sha256": "0a254d749e57c3833bdd09619bc5c8a80a80d4f5497db6a22b3e4da2d0a1c0cb"
     },
     "skills/skill-ownership/scripts/ownership.py": {
       "mode": 420,
@@ -64,7 +64,7 @@
     },
     "skills/skill-ownership/scripts/root_contract.py": {
       "mode": 420,
-      "sha256": "ab77e1e2fdb1152435981b45b016683907b0fb9f72c70e9016ee17b5ee85872e"
+      "sha256": "1d14154c171f585a6d47fb643bb7e9fa556df6e01aaeb0906ae8b4a38afa8589"
     },
     "skills/skill-ownership/scripts/run-skill-quality-gate.sh": {
       "mode": 493,
@@ -120,5 +120,5 @@
   ],
   "schema": "skill-sync-lock/v1",
   "upstream": "https://github.com/orenlion1/skill-ownership",
-  "version": "0.1.25"
+  "version": "0.1.26"
 }
