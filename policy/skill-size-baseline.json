@@ -1,13 +1,13 @@
 {
   "schema": "skill-size-baseline/v1",
   "skills": {
-    "skills/aws-mcp": 12618,
+    "skills/aws-mcp": 12617,
     "skills/config-manager": 19777,
     "skills/doc-storage": 3317,
     "skills/gcx-cli": 14453,
     "skills/greenhouse-api": 2841,
     "skills/hydrate-task": 4528,
-    "skills/nexus-registry-auth": 2985,
+    "skills/nexus-registry-auth": 3475,
     "skills/open-edit-close-execute": 3410,
     "skills/publish-it": 9741,
     "skills/release-it": 4275,
