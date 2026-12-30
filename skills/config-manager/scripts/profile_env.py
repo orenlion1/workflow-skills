@@ -220,6 +220,17 @@ def section_bounds(lines, description):
     return start, len(lines)
 
 
+def template_entries(primary, parts):
+    entries = [(primary, None)]
+    for part in parts[1:]:
+        extra = SUBFIELD.fullmatch(part)
+        if not extra:
+            raise ProfileError('extra resource segment is not "Label `<placeholder>`": ' + part)
+        sublabel = extra.group('sublabel').strip()
+        entries.append((primary + '_' + normalize_label(sublabel), sublabel))
+    return entries
+
+
 def add_template_bullet(line, fields, bullets):
     match = BULLET.fullmatch(without_examples(line))
     if not match:
@@ -229,13 +240,7 @@ def add_template_bullet(line, fields, bullets):
     parts = match.group('rest').split('; ')
     if not PLACEHOLDER.fullmatch(parts[0]):
         raise ProfileError('resource bullet needs one backticked placeholder: ' + line.strip())
-    entries = [(primary, None)]
-    for part in parts[1:]:
-        extra = SUBFIELD.fullmatch(part)
-        if not extra:
-            raise ProfileError('extra resource segment is not "Label `<placeholder>`": ' + part)
-        sublabel = extra.group('sublabel').strip()
-        entries.append((primary + '_' + normalize_label(sublabel), sublabel))
+    entries = template_entries(primary, parts)
     bullet = {'label': label, 'keys': [key for key, _ in entries],
               'sublabels': {key: sub for key, sub in entries if sub is not None}}
     for key, sublabel in entries:
@@ -445,13 +450,18 @@ def toggle_value(field, value):
     raise ProfileError(INVALID_PREFIX + field + TOGGLE_ERROR)
 
 
+def theme_entries(value):
+    if not isinstance(value, str) or len(value) > MAX_VALUE_LENGTH:
+        raise ValueError()
+    entries = json.loads(value) if value.lstrip().startswith('[') else value.split(',')
+    if not isinstance(entries, list) or not 1 <= len(entries) <= len(HTML_THEMES):
+        raise ValueError()
+    return entries
+
+
 def normalize_themes(value):
     try:
-        if not isinstance(value, str) or len(value) > MAX_VALUE_LENGTH:
-            raise ValueError()
-        entries = json.loads(value) if value.lstrip().startswith('[') else value.split(',')
-        if not isinstance(entries, list) or not 1 <= len(entries) <= len(HTML_THEMES):
-            raise ValueError()
+        entries = theme_entries(value)
         themes = [entry.strip().casefold() for entry in entries]
         if any(theme not in HTML_THEMES for theme in themes) or len(set(themes)) != len(themes):
             raise ValueError()
@@ -483,14 +493,15 @@ def check_field(field, value):
 
 
 def validate_resource_url(field, entry):
-    if field in ('REPO', 'PUBLISH') and '://' in entry:
-        url = urlsplit(entry)
-        ssh_identity = url.scheme == 'ssh' and url.username == 'git'
-        if (url.username is not None and not ssh_identity) or url.password is not None:
-            raise ValueError()
-        # A Confluence page URL may carry its page ID in the query; a repository may not.
-        if field == 'REPO' and (url.query or url.fragment):
-            raise ValueError()
+    if field not in ('REPO', 'PUBLISH') or '://' not in entry:
+        return
+    url = urlsplit(entry)
+    ssh_identity = url.scheme == 'ssh' and url.username == 'git'
+    if (url.username is not None and not ssh_identity) or url.password is not None:
+        raise ValueError()
+    # A Confluence page URL may carry its page ID in the query; a repository may not.
+    if field == 'REPO' and (url.query or url.fragment):
+        raise ValueError()
 
 
 def resource_values(value, field):
@@ -771,14 +782,19 @@ def inherited_field(environment, inherited_settings, source, field, schema):
     return inherited_value
 
 
-def apply_inheritance(store_values, schema, values, known, sources):
-    workspace = workspace_settings(schema)
-    source, fields = inheritance(values[INHERIT], schema)
+def inheritance_environment(store_values, source):
     environment = store_values.get(source)
     if environment is None:
         raise ProfileError('environment profile is not in the store: ' + source)
     if INHERIT in environment:
         raise ProfileError('environment profile must be standalone: ' + source)
+    return environment
+
+
+def apply_inheritance(store_values, schema, values, known, sources):
+    workspace = workspace_settings(schema)
+    source, fields = inheritance(values[INHERIT], schema)
+    environment = inheritance_environment(store_values, source)
     inherited_settings = linked_settings(environment, schema)
     for field in fields:
         if field in workspace:
@@ -790,14 +806,18 @@ def apply_inheritance(store_values, schema, values, known, sources):
                 sources[field] = 'inherited:' + source
 
 
+def validate_route_target(key, value, schema, name, store_values):
+    env, _, _ = route_spec(key, value, schema)
+    if env == name or env not in store_values:
+        raise ProfileError('route requires a distinct existing environment profile')
+    if routes_to(store_values[env], name):
+        raise ProfileError('ambiguous routing; only one application can own the route')
+
+
 def validate_profile_routes(values, schema, name, store_values):
     for key, value in values.items():
         if ROUTE.fullmatch(key):
-            env, _, _ = route_spec(key, value, schema)
-            if env == name or env not in store_values:
-                raise ProfileError('route requires a distinct existing environment profile')
-            if routes_to(store_values[env], name):
-                raise ProfileError('ambiguous routing; only one application can own the route')
+            validate_route_target(key, value, schema, name, store_values)
 
 
 def resolve_profile(store_values, schema, name, sources=None):
@@ -866,19 +886,27 @@ def validate_selection(names, store, context):
         seen.add(identity)
 
 
+def profile_routes(values, schema):
+    for key, value in values.items():
+        if ROUTE.fullmatch(key):
+            yield route_spec(key, value, schema)
+
+
+def matching_routes(names, store, schema):
+    for name in names:
+        for env, field, value in profile_routes(store[name], schema):
+            if env in names:
+                yield name, field, value
+
+
 def selected_routes(names, store, schema):
     routes = {}
     owner = None
-    for name in names:
-        for key, value in store[name].items():
-            if not ROUTE.fullmatch(key):
-                continue
-            env, field, value = route_spec(key, value, schema)
-            if env in names:
-                if len(names) != 2 or owner not in (None, name):
-                    raise ProfileError('ambiguous routing; select one environment and one application')
-                owner = name
-                routes[field] = value
+    for name, field, value in matching_routes(names, store, schema):
+        if len(names) != 2 or owner not in (None, name):
+            raise ProfileError('ambiguous routing; select one environment and one application')
+        owner = name
+        routes[field] = value
     return routes, owner
 
 
@@ -1021,11 +1049,7 @@ def route_edits(arguments, store, name, updates, cleared):
     return updates, cleared
 
 
-def update_profile_links(arguments, existing, values, updates):
-    if arguments.inherit:
-        values[INHERIT] = arguments.inherit
-    elif arguments.inherit == '':
-        values.pop(INHERIT, None)
+def update_settings_link(arguments, existing, values):
     if arguments.settings:
         if arguments.settings == DEFAULT_SETTINGS_GROUP:
             raise ProfileError('workspace settings apply without a profile link')
@@ -1034,6 +1058,14 @@ def update_profile_links(arguments, existing, values, updates):
         values[SETTINGS_LINK] = profile_name(arguments.settings)
     elif arguments.settings == '':
         values.pop(SETTINGS_LINK, None)
+
+
+def update_profile_links(arguments, existing, values, updates):
+    if arguments.inherit:
+        values[INHERIT] = arguments.inherit
+    elif arguments.inherit == '':
+        values.pop(INHERIT, None)
+    update_settings_link(arguments, existing, values)
     if SETTINGS_LINK in values and SETTINGS_FIELDS.intersection(updates):
         raise ProfileError('edit linked workflow settings with settings-set')
 
@@ -2312,15 +2344,21 @@ def verify_migration(store, schema, prospective, proposed, replacements):
             raise ProfileError('migration changes rendered resources for profile ' + name)
 
 
+def migration_target(index, managed, replacements):
+    if index not in managed:
+        return None
+    name, field = profile_from_key(managed[index][0])
+    if name in replacements and (field == SETTINGS_LINK or field in replacements[name]):
+        return name
+    return None
+
+
 def migrated_store_body(original_body, managed, replacements, prospective):
     output = []
     written_links = set()
     for index, line in enumerate(original_body.splitlines(keepends=True)):
-        if index not in managed:
-            output.append(line)
-            continue
-        name, field = profile_from_key(managed[index][0])
-        if name not in replacements or (field not in replacements[name] and field != SETTINGS_LINK):
+        name = migration_target(index, managed, replacements)
+        if name is None:
             output.append(line)
             continue
         if name not in written_links:
