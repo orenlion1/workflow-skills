@@ -29,6 +29,23 @@ TOGGLE_ERROR = PROFILE_ENV.TOGGLE_ERROR.lstrip('; ')
 TOGGLES = tuple(PROFILE_ENV.CONTROL_DEFAULTS)
 
 
+class ProfileSyntaxTests(unittest.TestCase):
+    def test_ascii_keys_and_numbers_preserve_export_whitespace(self):
+        pm = PROFILE_ENV
+        self.assertTrue(pm.ASSIGNMENT.fullmatch("export\u00a0FIELD_2='ok'"))
+        for key in ('FIELD_é', 'FIELD_２'):
+            self.assertIsNone(pm.KEY.fullmatch(key))
+            self.assertIsNone(pm.ASSIGNMENT.fullmatch(key + "='ok'"))
+        with self.assertRaises(pm.ProfileError):
+            pm.check_field(pm.HISTORICAL_WINDOW, '1２')
+
+    def test_endpoint_duplicate_keys_fail_without_echoing_input(self):
+        payload = '[{"kind":"slack","id":"first","id":"second","target":"#example"}]'
+        with self.assertRaises(PROFILE_ENV.ProfileError) as error:
+            PROFILE_ENV.validate_rhyming_endpoints(payload)
+        self.assertNotIn('second', str(error.exception))
+
+
 class ProfileStoreTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
