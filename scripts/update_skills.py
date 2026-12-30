@@ -128,6 +128,7 @@ class Receiver:
         require(Path('VERSION').read_text().strip() == version, 'Version mismatch')
 
     def validate(self):
+        require(git('diff', '--cached', '--name-only'), 'Nothing staged for the protected PR')
         tree = git('write-tree')
         git('diff', '--cached', '--check')
         if self.name == AGENT:
@@ -294,6 +295,34 @@ class Receiver:
                 and published['body'].replace('\r\n', '\n') == notes, 'Release read-back failed')
         print(published['html_url'])
 
+    def pending_packages(self, version, commit):
+        """Resume only a merged bot sync with no later edits except receiver wiring."""
+        lock = json.loads(Path(LOCK).read_text())
+        if lock['version'] != version or lock['commit'] != commit:
+            return []
+        previous = self.api('releases/latest')['tag_name']
+        require(STABLE.fullmatch(previous), 'Invalid previous release')
+        revision = git('log', '-1', '--format=%H', previous + '..HEAD', '--', LOCK)
+        if not revision:
+            return []
+        pulls = self.api(f'commits/{revision}/pulls')
+        matches = [pr for pr in pulls if pr['merged_at'] and pr['merge_commit_sha'] == revision
+                   and pr['base']['ref'] == 'main' and pr['user']['login'] == self.actor
+                   and pr['head']['ref'] == 'automation/workflow-skills-' + version]
+        if len(matches) != 1:
+            return []
+        later = set(git('diff', '--name-only', revision, 'HEAD').splitlines())
+        require(later <= {'.github/workflows/update-workflow-skills.yml'},
+                'Main changed after sync. Review the pending release manually.')
+        before = json.loads(git('show', revision + '^:' + LOCK))['files']
+        after = lock['files']
+        packages = sorted({item.split('/')[1] for item in before.keys() | after.keys()
+                           if before.get(item) != after.get(item)})
+        require(packages and all(re.fullmatch('[a-z0-9-]+', p) for p in packages),
+                'Cannot determine pending packages')
+        print('Resuming after verified sync', revision, flush=True)
+        return packages
+
     def run(self, version, commit, mode):
         require(self.repo.startswith('orenlion1/') and self.repo != SOURCE, 'Wrong repository')
         require(STABLE.fullmatch(version) and SHA.fullmatch(commit), 'Invalid release inputs')
@@ -303,6 +332,9 @@ class Receiver:
         self.require_main(git('rev-parse', 'HEAD'))
         print('Checking Workflow Skills', version, commit, flush=True)
         packages = self.update(version, commit)
+        resume = not packages and mode == 'release'
+        if resume:
+            packages = self.pending_packages(version, commit)
         if not packages:
             print('Already current. No PR, tag or release.')
             return
@@ -315,8 +347,14 @@ class Receiver:
         summary = f'Update {", ".join(packages)} from [Workflow Skills {version}]' \
                   f'(https://github.com/{SOURCE}/releases/tag/{version}).'
         branch = 'automation/workflow-skills-' + version
-        self.deliver(branch, 'Update Workflow Skills to ' + version, summary + '\n\nSource commit ' + commit)
+        if not resume:
+            self.deliver(branch, 'Update Workflow Skills to ' + version, summary + '\n\nSource commit ' + commit)
         if mode == 'release':
+            subjects = git('log', '--format=%s', previous + '..HEAD')
+            numbers = re.findall(r'\(#([1-9][0-9]*)\)$', subjects, re.MULTILINE)
+            if numbers:
+                summary += '\n\nIncludes pull requests ' + ', '.join('#' + number for number in reversed(numbers))
+            self.bump(previous, target)
             sha = self.deliver(branch + '-release', 'Prepare ' + TITLES[self.name] + ' ' + target, summary)
             self.publish(previous, target, sha, summary)
 
