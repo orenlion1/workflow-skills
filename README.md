@@ -248,3 +248,34 @@ Doc Storage draws on
 ## License
 
 [MIT License](LICENSE). External tools retain their own licenses.
+
+## Downstream release updates
+
+Publishing a stable release starts [Dispatch Workflow Skills](.github/workflows/dispatch-skills.yml).
+The tag job queues the same workflow on protected main. To retry or backfill, run it on
+main with the latest published version. It verifies the annotated tag and successful
+Verify Release and Security runs before sending the version and full commit to each
+receiver. Follow the main dispatch run for results. It waits for the returned run IDs
+and reports receiver numbers in configuration order to keep private names out of logs.
+
+Configure a branch-only environment named `workflow-skills-automation` restricted to
+main in each repository. Store `SKILLS_APP_CLIENT_ID` and `SKILLS_APP_PRIVATE_KEY`
+there. The publisher uses an Actions-write GitHub App installed only on receivers and
+a comma-separated `SKILLS_RECEIVERS` secret of repository names in this account.
+Keep separate public and private updater Apps. They need contents and pull requests
+write plus read access to Actions, administration, checks and commit statuses.
+Do not grant bypass rights. The Agent Tasks preflight additionally requires its
+approved `DISCLOSURE_PRIVATE_FINGERPRINTS` environment secret.
+
+The receiving workflow `update-workflow-skills.yml` pins this controller and Skill
+Sync by commit. Review and advance those pins separately from catalog updates.
+It checks the selected packages, stops on drift or renames, and skips unchanged
+content even when the lock predates the release. A changed selection goes through a
+protected squash PR. Release-enabled hosts then use a second protected patch PR,
+an annotated tag, tag CI and a verified GitHub release. Merge-only hosts stop after
+main CI. The jobs use hosted runner time and write branches, PRs and releases.
+
+If a run stops after a write, inspect the linked PR, main, tag and draft before
+retrying. Existing branches and tags are never force-updated. Complete an interrupted
+release under the host's VERSIONING guide. A replay with current content will not
+create another release. Fix failed immutable tags forward.
