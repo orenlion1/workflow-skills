@@ -57,6 +57,17 @@ class ProfileStoreTests(unittest.TestCase):
         self.store = self.root / '.env'
         self.git('init')
 
+    def test_load_store_distinguishes_missing_empty_and_populated_files(self):
+        self.assertEqual(PROFILE_ENV.load_store(self.store), ([], {}, False))
+        self.store.write_text('', encoding='utf-8')
+        self.assertEqual(PROFILE_ENV.load_store(self.store), ([], {}, True))
+        text = f"{PROFILE_ENV.PREFIX}TEST_NAME='sample'\n"
+        self.store.write_text(text, encoding='utf-8')
+        lines, managed, exists = PROFILE_ENV.load_store(self.store)
+        self.assertTrue(exists)
+        self.assertEqual((lines, managed), PROFILE_ENV.parse_store(text))
+        self.assertTrue(managed)
+
     def git(self, *arguments):
         return subprocess.run(['git', '-C', str(self.root), *arguments],
                               capture_output=True, text=True, check=True)
