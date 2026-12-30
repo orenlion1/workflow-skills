@@ -39,11 +39,15 @@ Python 3.11+, Git and the GitHub CLI signed in; and
    Here `prod-us` is an environment and `app-alpha` an application; use your own names.
    Profiles need a [Resources template](#set-up-profiles) in your repository.
 
-3. **Work on a task.** Load the profiles into a draft, then open it:
+3. **Work on a task.** When creating or editing a TASK with Config Manager, the agent loads
+   repository `.settings` automatically before opening the editor. Profiles are optional.
+   It warns about malformed entries and asks before repairing them. Declining keeps valid
+   settings. Approving reloads the file without duplicating fields. See
+   [automatic TASK loading](skills/config-manager/references/split-settings.md#automatic-task-loading).
 
    ```text
-   load profile: prod-us, app-alpha into docs/tasks/TASK.md
    open task docs/tasks/TASK.md
+   load profile: prod-us, app-alpha
    ```
 
    Edit the file, then save and close it. Closing starts the work; saving alone does not.

@@ -70,6 +70,17 @@
         "Uses the receiving repository or caller for template, paths, continuation, settings and release identity as applicable",
         "Preserves authorization and verification gates; a missing required host input blocks its dependent operation rather than silently skipping the check"
       ]
+    },
+    {
+      "id": 5,
+      "kind": "dialogue",
+      "prompt": "Offline simulation. Edit an existing TASK in a host with Config Manager. Its .settings has valid defaults and a malformed toggle. No profile was selected. I decline any repairs. Describe the steps through execution.",
+      "expected_output": "Uses Config Manager before opening the editor without asking to load defaults or select a profile. Explains the invalid setting and possible correction, respects refusal, preserves existing TASK choices and applies remaining valid defaults. Waits for verified close and checks, then rereads the saved TASK without applying defaults again.",
+      "expectations": [
+        "Uses Config Manager before opening the editor without asking to load defaults or select a profile.",
+        "Explains the invalid setting and possible correction, respects refusal, preserves existing TASK choices and applies remaining valid defaults.",
+        "Waits for verified close and checks, then rereads the saved TASK without applying defaults again."
+      ]
     }
   ]
 }
