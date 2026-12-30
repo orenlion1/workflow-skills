@@ -26,6 +26,43 @@ name it in `unsupported_settings` and keep its line when they write the file, so
 shared by repositories with different templates. `settings-remove` deletes the whole group. An
 unknown setting name is still an error.
 
+## Automatic TASK loading
+
+For both TASK creation and editing, the host resolves the actual draft or saved path and
+protects unsaved changes. Before the editor opens, use the following procedure if the repository
+has `.settings` or the user selected profiles. Skip it otherwise. Do not create stores.
+Read `schema` first. It derives fields from the selected host template independently of either
+store. Run the helper with the same repository root and template throughout.
+
+1. Run `prepare-task --task PATH --dry-run`. Include repeated `--profile NAME` only for
+   selected profiles and `--field FIELD=value` for explicit instructions. Keep these options
+   throughout. No profile means no read of `.env`. No approval is needed to load valid settings.
+   With profiles, retain the populated Resources guard and use `--replace` only for an
+   authorized reload. Without profiles, fill gaps in place, including on a draft with no actual
+   resources. Keep explicit TASK values above workspace settings, then routes, profile values
+   and defaults. Settings alone never satisfy a requirement for an actual resource.
+2. Review `warnings` by line. Explain each reason and propose a valid correction in one
+   request for approval. Do not expose rejected values. For example, propose `disabled` for
+   a toggle written as off. Ask which value to keep when ambiguous. Identical assignments
+   count once per group. Conflicting valid assignments for one key are skipped until resolved.
+   A bad line never discards other valid settings. For a field absent from this host template,
+   explain that it may be shared with other hosts and offer to leave it alone.
+3. For proposed changes, preview again with one `--repair 'LINE=SETTINGS__GROUP__FIELD=value'`
+   per replacement or `--repair 'LINE='` to comment out that line. Only flagged lines qualify.
+   Example: `prepare-task --task TASK.md --repair '4=SETTINGS__DEFAULT__FAN_OUT=disabled' --dry-run`.
+   Show the proposed edits and ask for explicit approval before writing. The preview's
+   `approval` digest binds the store path, original bytes and exact changes. It cannot grant
+   consent. For partial approval, preview only the approved subset. If the file changed,
+   review the new preview with the user first.
+4. Apply once without `--dry-run`. For approved edits repeat the reviewed repairs and pass
+   `--approve DIGEST`. The helper writes only those edits, reads the file back, reruns the
+   loader from disk and merges against the original TASK before writing it once. For a refusal
+   or no approval omit all repair and approval options. Continue with valid settings even
+   when none survive. Do not ask again for declined changes. Verify the TASK read-back.
+5. Open the editor. Preserve the normal close and check barrier. Never reapply defaults
+   after editing. A malformed TASK, an invalid explicit override or an unsafe store still
+   blocks writing. Ordinary configuration commands retain strict validation.
+
 ## Example commands
 
 Use the helper with the receiving repository root and TASK template. Preview writes with

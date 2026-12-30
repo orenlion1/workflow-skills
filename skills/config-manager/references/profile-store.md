@@ -106,6 +106,7 @@ sanitized line to standard error and exit `2`.
 | `compose --profile A --profile B --into NAME` | `.env` | Persist a combined snapshot; `--replace` replaces an existing target. |
 | `remove --profile NAME` | `.env` | Delete one profile's keys and marker. |
 | `remove-env` | `.env` | Delete the store; `--force` when it holds unmanaged keys. |
+| `prepare-task --task PATH [--profile NAME]` | task, approved repairs only in `.settings` | [Automatic TASK loading](split-settings.md#automatic-task-loading) before opening the editor. |
 | `load --profile NAME --task PATH` | task | Load effective Resources; `--replace` permits rewriting a populated section. |
 
 Write guards:

@@ -355,6 +355,17 @@
         "Keeps the TASK list above workspace settings, and workspace settings above routes and profile fallbacks",
         "Preserves distinct fallbacks and avoids per-profile copies, window inheritance, searches and publication"
       ]
+    },
+    {
+      "id": 26,
+      "kind": "dialogue",
+      "prompt": "Offline walkthrough only. A new TASK has no profile or .env. The default .settings group enables HTML, sets Fan-out to off and repeats the same valid PDF setting twice. Explain what reaches the editor if I approve fixing Fan-out or decline.",
+      "expected_output": "Previews prepare-task before editing with no prompt for a profile or valid settings. Keeps HTML and one PDF setting, flags Fan-out and proposes disabled with explicit approval required. On approval verifies the correction and reloads from disk without duplicates. On refusal keeps valid settings and leaves the store unchanged.",
+      "expectations": [
+        "Previews prepare-task before editing with no prompt for a profile or valid settings.",
+        "Keeps HTML and one PDF setting, flags Fan-out and proposes disabled with explicit approval required.",
+        "On approval verifies the correction and reloads from disk without duplicates. On refusal keeps valid settings and leaves the store unchanged."
+      ]
     }
   ]
 }

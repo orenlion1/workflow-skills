@@ -604,11 +604,11 @@ def resource_rank(field, schema):
     return 2 if definition.get('resource') is False else 0
 
 
-def render_section(schema, values):
+def render_section(schema, values, *, selected=None):
     """Render the Resources section body from resolved values, omitting unset bullets."""
     values = dict(values)
     for field, default in SETTING_DEFAULTS.items():
-        if field in schema['fields']:
+        if selected is None and field in schema['fields']:
             values.setdefault(field, default)
     actual_resources = False
     if 'RHYMING_ENDPOINTS' in values and HISTORICAL_WINDOW in schema['fields']:
@@ -621,7 +621,7 @@ def render_section(schema, values):
     for bullet in sorted(schema['bullets'],
                          key=lambda item: resource_rank(item['keys'][0], schema)):
         primary = bullet['keys'][0]
-        if primary not in values:
+        if primary not in values or (selected is not None and primary not in selected):
             continue
         if primary == HISTORICAL_WINDOW and 'RHYMING_ENDPOINTS' not in values:
             continue
@@ -636,7 +636,7 @@ def render_section(schema, values):
             if key in values:
                 text += '; ' + bullet['sublabels'][key] + ' `' + values[key] + '`'
         bullets.append(text)
-    if not actual_resources:
+    if selected is None and not actual_resources:
         raise ProfileError('profile supplies no actual resource for the Resources section')
     return bullets
 
@@ -717,6 +717,8 @@ def resolve_profile(store_values, schema, name, sources=None):
                     raise ProfileError('profile ' + source + ' conflicts with its settings group on ' + field)
                 inherited_value = legacy_value
             if inherited_value is None:
+                if (environment.get(SETTINGS_LINK), field) in schema.get('skipped_settings', ()):
+                    continue
                 raise ProfileError('environment profile ' + source + ' lacks ' + field)
             if field not in known:
                 known[field] = inherited_value
@@ -1214,28 +1216,178 @@ def command_endpoints(arguments, context):
                                                    DEFAULT_HISTORICAL_WINDOW_DAYS)) if value else None}
 
 
+def task_settings(body, schema):
+    """Read managed lines independently. Never include rejected input in diagnostics."""
+    groups, warnings, entries = {}, [], {}
+    for number, line in enumerate(body.splitlines(), 1):
+        stripped = re.sub(r'^export\s+', '', line.strip())
+        if not stripped.startswith(SETTINGS_PREFIX):
+            continue
+        key = stripped.partition('=')[0].strip()
+        issue = {'line': number, 'reason': 'invalid settings assignment',
+                 'proposal': 'Correct the key and value or comment out this line.'}
+        try:
+            group, field = settings_key(key)
+        except ProfileError:
+            warnings.append(issue)
+            continue
+        if field in SETTINGS_FIELDS:
+            issue.update(field=field, group=group)
+        groups.setdefault(group, {})
+        if field not in SETTINGS_FIELDS or field not in schema['fields']:
+            warnings.append(dict(issue, reason='unknown or unsupported setting',
+                                 proposal='Leave out of this TASK or comment out the line.'))
+            continue
+        value = None
+        try:
+            _, managed = parse_store(line, SETTINGS_PREFIX)
+            if not managed:
+                raise ProfileError('malformed assignment')
+            value = managed[0][1]
+            value = check_field(field, value)
+        except ProfileError:
+            warnings.append(dict(issue, reason='invalid assignment or value',
+                                 proposal=setting_proposal(field, value)))
+            continue
+        entries.setdefault((group, field), []).append((number, value))
+
+    for (group, field), items in entries.items():
+        unique = {value for _, value in items}
+        if len(unique) == 1:
+            groups[group][field] = items[0][1]
+            items = items[1:]
+        for number, _ in items:
+            warnings.append({'line': number, 'field': field, 'group': group,
+                             'reason': 'conflicting settings' if len(unique) > 1 else 'duplicate setting',
+                             'proposal': 'Keep one assignment and comment out the others.'})
+    return groups, sorted(warnings, key=lambda item: item['line'])
+
+
+def setting_proposal(field, value):
+    if field in CONTROL_DEFAULTS:
+        alternative = {'off': DISABLED, 'on': ENABLED}.get((value or '').strip().lower())
+        return 'Replace with ' + alternative + '.' if alternative else 'Choose enabled or disabled.'
+    return {HTML_THEME: 'Choose unique light, dark or system themes.',
+            HISTORICAL_WINDOW: 'Supply a positive whole number of days.',
+            'RHYMING_ENDPOINTS': 'Supply a valid endpoint array with unique IDs.',
+            'PUBLISH': 'Supply a destination or a unique list of destinations.'
+            }.get(field, 'Supply a valid storage destination.')
+
+
+def repaired_line(line, assignment, schema):
+    """An empty replacement disables a reviewed line without deleting its contents."""
+    if not assignment:
+        return '# ' + line
+    key, separator, value = assignment.partition('=')
+    if not separator or not key.startswith(SETTINGS_PREFIX) or not KEY.fullmatch(key):
+        raise ProfileError('expected a managed settings assignment')
+    if any(char in value for char in "'\r\n") or len(value.splitlines()) != 1:
+        raise ProfileError('expected a single-line setting')
+    replacement = key + "='" + value + "'"
+    groups, warnings = task_settings(replacement, schema)
+    if warnings or not groups:
+        raise ProfileError('invalid proposed setting')
+    ending = line[len(line.rstrip('\r\n')):]
+    return replacement + ending
+
+
+def plan_repairs(arguments, context):
+    path, _ = require_settings_store(context)
+    body = context['settings_body']
+    lines = body.splitlines(keepends=True)
+    eligible = {item['line'] for item in context['warnings']}
+    changed = set()
+    for repair in arguments.repair:
+        number, separator, assignment = repair.partition('=')
+        if not separator or not re.fullmatch('[1-9][0-9]{0,8}', number):
+            raise ProfileError('expected --repair LINE=KEY=value or LINE=')
+        index = int(number)
+        if index not in eligible or index in changed:
+            raise ProfileError('repair must identify a distinct flagged line')
+        lines[index - 1] = repaired_line(lines[index - 1], assignment, context['schema'])
+        changed.add(index)
+    proposed = ''.join(lines)
+    validate_store_size(proposed)
+    groups, warnings = task_settings(proposed, context['schema'])
+    if any(item['line'] in changed or item['line'] not in eligible for item in warnings):
+        raise ProfileError('repair leaves a duplicate or conflicting assignment')
+    review = json.dumps([str(path), body, proposed]).encode()
+    approval = hashlib.sha256(review).hexdigest()
+    if not arguments.dry_run and arguments.approve != approval:
+        raise ProfileError('approval missing or settings changed; review a fresh preview')
+    return proposed, groups, warnings, approval
+
+
+def command_prepare_task(arguments, context):
+    """Preview first, then reload approved repairs before writing the TASK once."""
+    if arguments.approve and not arguments.repair:
+        raise ProfileError('approval requires proposed repairs')
+    if not arguments.repair:
+        return prepare_resources(arguments, context)
+    body, groups, warnings, approval = plan_repairs(arguments, context)
+    preview = dict(context, schema=dict(context['schema'], settings_groups=groups), warnings=warnings)
+    result = prepare_resources(argparse.Namespace(**{**vars(arguments), 'dry_run': True}), preview)
+    if arguments.dry_run:
+        return dict(result, approval=approval)
+    path = context['settings_path']
+    if read_store_bytes(path) != context['settings_body']:
+        raise ProfileError('settings changed during the operation')
+    write_file(path, body, enforce=True)
+    fresh = build_context(arguments)
+    if fresh['settings_body'] != body:
+        raise ProfileError('settings did not read back as written')
+    return prepare_resources(arguments, fresh)
+
+
+def prepare_resources(arguments, context):
+    context['schema']['skipped_settings'] = {
+        (item['group'], item['field']) for item in context['warnings'] if 'group' in item}
+    if arguments.profile:
+        require_ignored(context['root'], context['env_path'])
+    result = command_load(arguments, context)
+    return dict(result, warnings=context['warnings'])
+
+
 def command_load(arguments, context):
     task = read_task_resources(arguments, context)
     task_path, section, task_values = task.path, task.lines[task.section], task.values
-    task_values.update(explicit_fields(arguments.field, context['schema']))
-    known, unknown = resolve_selection(arguments.profile, context, task_values)
-    bullets = render_section(context['schema'], known)
+    task_values = {**task_values, **explicit_fields(arguments.field, context['schema'])}
+    schema = context['schema']
+    if arguments.profile:
+        known, unknown = resolve_selection(arguments.profile, context, task_values)
+        bullets = render_section(schema, known)
+    else:
+        known, unknown = {**workspace_settings(schema), **task_values}, []
+        updates = {schema['fields'][key]['requires'] or key for key, value in known.items()
+                   if task.values.get(key) != value}
+        if 'RHYMING_ENDPOINTS' not in known:
+            updates.discard(HISTORICAL_WINDOW)
+        bullets = render_section(schema, known, selected=updates)
+        schema = {'bullets': [b for b in schema['bullets'] if b['keys'][0] in updates],
+                  'fields': schema['fields']}
     settings = {squash(field['label']) for field in context['schema']['fields'].values()
                 if field.get('resource') is False}
     supplied = supplied_values([line for _, line in active_lines(section)
                                 if squash(line[2:].split(':', 1)[0]) not in settings])
-    if supplied and not arguments.replace:
+    if arguments.profile and supplied and not arguments.replace:
         raise ProfileError('task Resources already supplies ' + ', '.join(supplied) +
                            '; re-run with --replace to rewrite while preserving user fields')
-    section = replace_resource_bullets(section, bullets, context['schema'])
+    if bullets:
+        section = replace_resource_bullets(section, bullets, schema)
     resources = [line for _, line in active_lines(section) if line.startswith('- ')]
+    original = '\n'.join(task.lines) + ('\n' if task.trailing_newline else '')
     task.lines[task.section] = section
     body = '\n'.join(task.lines) + ('\n' if task.trailing_newline else '')
-    result = {**selection_label(arguments.profile), 'task': str(task_path), 'fields': known,
+    result = {**selection_label(arguments.profile or []), 'task': str(task_path), 'fields': known,
               'unknown_fields': unknown, 'resources': resources, 'replaced': bool(supplied),
               'dry_run': arguments.dry_run}
     if not arguments.dry_run:
-        write_file(task_path, body)
+        if body != original:
+            if len(body.encode('utf-8')) > MAX_TASK_BYTES:
+                raise ProfileError('prepared task exceeds maximum bytes')
+            if read_text(task_path, 'task', MAX_TASK_BYTES) != original:
+                raise ProfileError('task changed during the operation')
+            write_file(task_path, body)
         verified = read_text(task_path, 'task', MAX_TASK_BYTES).splitlines()
         start, end = section_bounds(verified, 'task')
         if [line for _, line in active_lines(verified[start + 1:end])
@@ -1573,17 +1725,22 @@ def settings_namespace(group):
     return SETTINGS_PREFIX + profile_name(group).replace('-', '_').upper() + SEPARATOR
 
 
+def settings_key(key):
+    parts = key[len(SETTINGS_PREFIX):].split(SEPARATOR)
+    if len(parts) != 2:
+        raise ProfileError('invalid settings key: ' + key)
+    raw_group, field = parts
+    group = raw_group.lower().replace('_', '-')
+    if not NAME.fullmatch(group) or key != settings_namespace(group) + field:
+        raise ProfileError('invalid settings key: ' + key)
+    return group, field
+
+
 def parse_settings(body, schema):
     groups = {}
     _, managed = parse_store(body, SETTINGS_PREFIX)
     for key, value in managed.values():
-        parts = key[len(SETTINGS_PREFIX):].split(SEPARATOR)
-        if len(parts) != 2:
-            raise ProfileError('invalid settings key: ' + key)
-        raw_group, field = parts
-        group = raw_group.lower().replace('_', '-')
-        if not NAME.fullmatch(group) or key != settings_namespace(group) + field:
-            raise ProfileError('invalid settings key: ' + key)
+        group, field = settings_key(key)
         if field not in SETTINGS_FIELDS:
             raise ProfileError('field is not allowed in the settings store: ' + field)
         values = groups.setdefault(group, {})
@@ -1970,7 +2127,7 @@ def command_migrate_settings(arguments, context):
 def store_write_lock(arguments):
     """Serialize store mutations in the receiving worktree."""
     if arguments.command not in {
-        'set', 'remove', 'remove-env', 'ignore', 'init', 'setup', 'compose', 'lint',
+        'set', 'remove', 'remove-env', 'ignore', 'init', 'setup', 'compose', 'lint', 'prepare-task',
         'settings-init', 'settings-update', 'update-env', 'settings-set', 'settings-remove', 'migrate-settings',
     } or getattr(arguments, 'dry_run', False) or (
             arguments.command == 'migrate-settings' and not arguments.apply) or (
@@ -1980,7 +2137,7 @@ def store_write_lock(arguments):
     result = subprocess.run(['git', '-C', arguments.repository_root, 'rev-parse',
                              '--absolute-git-dir'], capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        if arguments.command in {'setup', 'settings-init', 'settings-update', 'update-env',
+        if arguments.command in {'setup', 'settings-init', 'settings-update', 'update-env', 'prepare-task',
                                   'settings-set', 'settings-remove', 'migrate-settings'}:
             raise ProfileError('split store writes require an initialized Git worktree')
         yield
@@ -1996,7 +2153,7 @@ def store_write_lock(arguments):
 COMMANDS = {'schema': command_schema, 'list': command_list, 'show': command_show,
             'set': command_set, 'remove': command_remove, 'init': command_init,
             'remove-env': command_remove_env, 'ignore': command_ignore, 'setup': command_setup,
-            'render': command_render, 'load': command_load, 'endpoints': command_endpoints,
+            'render': command_render, 'load': command_load, 'prepare-task': command_prepare_task, 'endpoints': command_endpoints,
             'destinations': command_destinations,
             'compose': command_compose, 'lint': command_lint,
             'settings-show': command_settings_show, 'settings-init': command_examples,
@@ -2014,7 +2171,10 @@ def build_parser():
     subparsers = parser.add_subparsers(dest='command', required=True)
     for command in COMMANDS:
         sub = subparsers.add_parser(command)
-        if command in {'settings-show', 'destinations', 'endpoints'}:
+        if command == 'prepare-task':
+            sub.add_argument('--repair', action='append', default=[], metavar='LINE=KEY=value')
+            sub.add_argument('--approve', metavar='REVIEW_DIGEST')
+        if command in {'settings-show', 'destinations', 'endpoints', 'prepare-task'}:
             sub.add_argument('--profile', action='append')
         if command == 'init':
             sub.add_argument('--examples', action='store_true')
@@ -2034,7 +2194,7 @@ def build_parser():
             mode = sub.add_mutually_exclusive_group()
             mode.add_argument('--apply', action='store_true')
             mode.add_argument('--dry-run', action='store_true')
-        if command in {'set', 'compose', 'load', 'settings-set'}:
+        if command in {'set', 'compose', 'load', 'prepare-task', 'settings-set'}:
             sub.add_argument('--field', action='append', default=[], metavar='FIELD=value')
         if command == 'set':
             sub.add_argument('--inherit', metavar='PROFILE:FIELD[,FIELD]',
@@ -2043,11 +2203,11 @@ def build_parser():
                              help='set application Slack or historical search fields for one environment')
             sub.add_argument('--settings', metavar='GROUP',
                              help='link an existing settings group; empty clears the link')
-        if command in {'set', 'load', 'compose', 'settings-set'}:
+        if command in {'set', 'load', 'prepare-task', 'compose', 'settings-set'}:
             sub.add_argument('--replace', action='store_true',
                              help='discard values this command would otherwise preserve')
-        if command in {'load', 'destinations', 'endpoints'}:
-            sub.add_argument('--task', required=command == 'load')
+        if command in {'load', 'prepare-task', 'destinations', 'endpoints'}:
+            sub.add_argument('--task', required=command in {'load', 'prepare-task'})
         if command == 'lint':
             sub.add_argument('--profile', help='limit store findings to one profile')
             sub.add_argument('--task', help='also lint this task\'s Resources section')
@@ -2120,8 +2280,8 @@ def store_path(root, value):
 
 def workspace_only(arguments):
     """Settings commands that never depend on the profile store."""
-    return (arguments.command in {'settings-list', 'settings-init', 'settings-update'}
-            or arguments.command in {'settings-show', 'endpoints', 'destinations'} and not arguments.profile)
+    return (arguments.command in {'schema', 'settings-list', 'settings-init', 'settings-update'}
+            or arguments.command in {'settings-show', 'endpoints', 'destinations', 'prepare-task'} and not arguments.profile)
 
 
 def build_context(arguments):
@@ -2130,7 +2290,7 @@ def build_context(arguments):
     template = host_template(root, arguments.template)
     lines, managed, exists = ([], {}, False) if workspace_only(arguments) else load_store(env_path)
     if not exists and getattr(arguments, 'profile', None) and arguments.command in {
-            'show', 'render', 'endpoints', 'destinations', 'load', 'compose', 'settings-show'}:
+            'show', 'render', 'endpoints', 'destinations', 'load', 'prepare-task', 'compose', 'settings-show'}:
         raise ProfileError('profile store does not exist: ' + env_path.relative_to(root).as_posix()
                            + '; run ' + ('setup' if env_path == root / '.env' else 'init')
                            + ' to create it, then add the profile')
@@ -2140,13 +2300,17 @@ def build_context(arguments):
                                       and env_path.exists() and settings_path.samefile(env_path)):
         raise ProfileError('profile and settings stores must be distinct files')
     schema = parse_template(read_text(template, 'TASK template', MAX_TEMPLATE_BYTES))
-    settings_body = read_store_bytes(settings_path) if settings_path else None
+    settings_body = read_store_bytes(settings_path) if settings_path and arguments.command != 'schema' else None
     if settings_body is not None and arguments.command not in {'ignore', 'setup'}:
         require_ignored(root, settings_path)
-    schema['settings_groups'] = parse_settings(settings_body or '', schema)
+    warnings = []
+    if arguments.command == 'prepare-task':
+        schema['settings_groups'], warnings = task_settings(settings_body or '', schema)
+    else:
+        schema['settings_groups'] = parse_settings(settings_body or '', schema)
     return {'root': root, 'env_path': env_path, 'exists': exists, 'lines': lines,
             'settings_path': settings_path, 'settings_body': settings_body or '',
-            'settings_exists': settings_body is not None,
+            'settings_exists': settings_body is not None, 'warnings': warnings,
             'managed': managed, 'template_path': template,
             'template_relative': Path(os.path.relpath(template, root)).as_posix(),
             'env_relative': Path(os.path.relpath(env_path, root)).as_posix(),
@@ -2163,7 +2327,8 @@ def main():
         # Every other command reports, but never repairs, a store that needs linting.
         notice = (lint_notice(context) if arguments.command != 'lint' and not workspace_only(arguments)
                   else None)
-        unsupported = unsupported_settings(context['settings_body'], context['schema'])
+        unsupported = ([] if arguments.command == 'prepare-task' else
+                       unsupported_settings(context['settings_body'], context['schema']))
         if unsupported and isinstance(result, dict):
             result['unsupported_settings'] = unsupported
         elif unsupported:

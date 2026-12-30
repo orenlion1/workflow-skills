@@ -1,6 +1,6 @@
 ---
 name: config-manager
-description: "Manage local .env profiles and .settings. Set up stores missing after adoption. Show, init or update settings. Create, inspect, compose, lint and remove profiles, derive the profile schema from the TASK template, and load a profile into a task's Resources. Use when managing .env profiles or their ignore rules, storing repositories, Slack channels, publish destinations or settings, composing environment and application profiles, or loading task Resources. Credentials stay in their own stores."
+description: "Prepare new and existing TASKs with repository .settings and optional .env profiles. Set up stores. Show or update settings. Create, inspect, compose, lint and remove profiles, derive the profile schema from the TASK template, and load a profile into a task's Resources. Use when managing .env profiles or their ignore rules, storing repositories, Slack channels, publish destinations or settings, composing environment and application profiles, or loading task Resources."
 compatibility: "Requires Python 3.11+"
 ---
 
@@ -8,11 +8,9 @@ compatibility: "Requires Python 3.11+"
 
 ## Overview
 
-A resource profile holds named TASK Resources, including Grafana and Grafana IRM contexts.
-This skill owns the store, schema and ignore rules. The
-[store and schema contract](references/profile-store.md) holds the file format, value rules,
-limits and per-command behavior; read the linked section before a dependent operation. A tested
-end-to-end run is in [profile-composition-example.md](references/profile-composition-example.md).
+Config Manager owns TASK resource profiles, schema and ignore rules. Read the relevant
+[store contract](references/profile-store.md) before use. See the tested
+[composition example](references/profile-composition-example.md).
 
 - **Stores.** Keep `.env` and `.settings` local, untracked and owner-only. Read stores
   through the helper. See the [store format](references/profile-store.md#store-format) and
@@ -36,7 +34,7 @@ end-to-end run is in [profile-composition-example.md](references/profile-composi
 
 - Adding, updating, inspecting, composing or removing a named `.env` profile.
 - `show settings`, `init settings`, `update settings`, or `.env` examples. Follow [examples](references/split-settings.md#example-commands).
-- Filling a task's Resources section from a saved profile.
+- Preparing a new or existing TASK before editing, with or without a profile.
 - Checking which profile fields exist after the TASK template's Resources change.
 - `lint profiles` or `lint task <path>`: updating hand-edited or legacy settings.
 
@@ -66,6 +64,7 @@ render --profile example
 destinations [--profile example] [--task PATH]
 endpoints [--profile example] [--task PATH]
 compose --profile prod-us --profile app-alpha --into prod-us-app-alpha [--field F=v] [--replace] [--dry-run]
+prepare-task --task PATH [--profile example] [--field F=v] [--replace] [--dry-run]
 load --profile example [--profile app-alpha] --task docs/tasks/TASK.md [--field F=v] [--replace] [--dry-run]
 lint [--profile example] [--task docs/tasks/TASK.md] [--fix] [--dry-run]
 remove --profile example
@@ -202,14 +201,19 @@ count as user configuration on later loads. Details are in
   change it: a newer `load --field` overrides a TASK value, and a TASK value overrides the
   profile.
 
+## Prepare a TASK before editing
+
+For TASK creation or editing with `.settings` or selected profiles, follow
+[automatic loading](references/split-settings.md#automatic-task-loading) before opening the editor.
+Run `prepare-task` without prompting. Ask before repairing invalid settings, then reload once.
+
 ## Load resolved resources
 
 `load` writes the effective Resources (user fields layered above the profile) and reads them
 back; preview with `--dry-run`. Its guards are in the
 [command reference](references/profile-store.md#commands).
 
-- Load into the draft the repository created for `open task`, before the editor opens, so the
-  person edits resolved values rather than placeholders. The editor and check barrier stays
+- For `open task`, use the preparation flow above. The editor and check barrier stays
   with Open/Edit/Close/Execute (when supplied by the host); loading a profile is
   not a close signal and does not start execution.
 - A saved finalized task is an existing artifact: change its resources through that editor
