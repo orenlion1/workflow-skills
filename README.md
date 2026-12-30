@@ -20,7 +20,7 @@ Python 3.11+, Git and the GitHub CLI signed in; and
    ```text
    Use skill-sync to adopt open-edit-close-execute, config-manager, hydrate-task,
    doc-storage, publish-it, release-it, workflow-artifact-naming, aws-mcp, gcx-cli,
-   slack-mcp and token-usage.
+   rovo-dev-mcp, slack-mcp and token-usage.
    Preview the release before applying, and keep this repository's own configuration.
    Then check for missing .env and .settings files and set them up.
 
