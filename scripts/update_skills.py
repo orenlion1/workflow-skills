@@ -17,7 +17,7 @@ TITLES = {'agent-tasks': 'Agent Tasks', 'skill-sync': 'Skill Sync',
           'investigation-skills': 'Investigation Skills', 'skill-ownership': 'Skill Ownership'}
 AGENT = 'agent-tasks'
 SHA = re.compile('[a-f0-9]{40}')
-AUTH = ('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential')
+GIT_HELPER_ARGS = ('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential')
 
 
 def execute(*args, data=None, env=None):
@@ -79,7 +79,7 @@ class Receiver:
         return json.loads(execute(*args, env=self.auth, data=json.dumps(body) if body else None))
 
     def remote(self, *args):
-        return execute('git', *AUTH, *args, env=self.auth)
+        return execute('git', *GIT_HELPER_ARGS, *args, env=self.auth)
 
     def require_main(self, expected):
         require(self.api('git/ref/heads/main')['object']['sha'] == expected, 'main moved')
