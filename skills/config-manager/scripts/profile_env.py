@@ -1904,7 +1904,7 @@ def plan_task_lint(arguments, context, findings, writes):
         text = read_text(task_path, 'task', MAX_TASK_BYTES)
         lines = text.splitlines()
         found, fixed = lint_task(lines, context['schema'])
-        findings += found
+        findings.extend(found)
         if fixed != lines:
             writes.append(('task', task_path,
                            '\n'.join(fixed) + ('\n' if text.endswith('\n') else ''), False))
@@ -1929,7 +1929,7 @@ def apply_lint_fixes(writes, context, only, task_path):
 def plan_store_lint(context, only, findings, writes):
     if context['exists']:
         found, fixed = lint_store(context['lines'], context['managed'], context['schema'], only)
-        findings += found
+        findings.extend(found)
         if fixed != context['lines']:
             writes.append(('store', context['env_path'],
                            '\n'.join(fixed) + ('\n' if fixed else ''), True))
