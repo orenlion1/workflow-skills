@@ -518,9 +518,11 @@ This skill was named `profile-manager` before the rename. A repository's existin
 `profile-manager.json` with schema `profile-manager-host/v1` still works. To migrate, rename the
 file to `config-manager.json` and set the schema above; keeping both files fails.
 
-Relative template paths resolve against that receiving root; absolute selections remain
-explicit. Malformed, duplicate or unknown configuration keys fail before any store or task
-write, even with a command-line override. Adoption and updates never edit this config file.
+Relative template paths resolve against the receiving root. Templates selected by a
+configuration file or the default must stay within that root, including through parent
+directory symlinks. Use an explicit `--template` to select an external file. The template
+itself must be a regular file and cannot be a symlink. Malformed, duplicate or unknown
+configuration keys fail before any store or task write, even with a command-line override. Adoption and updates never edit this config file.
 After setup, run `python3 -B skills/config-manager/scripts/profile_env.py --repository-root . schema`
 (with `--template` before `schema` when selected explicitly) and confirm the reported template
 and fields. This read-only check creates no profile store and activates no publication workflow.
