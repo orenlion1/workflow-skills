@@ -1,6 +1,7 @@
 """Offline checks for dispatch_skills.py and update_skills.py."""
 import contextlib
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -101,7 +102,50 @@ class ReceiverTests(unittest.TestCase):
         host.publish = Mock()
         host.bump = Mock()
         host.run(VERSION, COMMIT, 'release')
+        host.bump.assert_called_once_with('1.0.0', '1.0.1')
         self.assertEqual(host.publish.call_args.args[:3], ('1.0.0', '1.0.1', 'release'))
         with self.assertRaises(ValueError):
             host.run(VERSION, COMMIT, 'release')
         host.publish.assert_called_once()
+
+        self.assertEqual(host.bump.call_count, 2)
+
+    @patch.object(update, 'git', return_value='')
+    @patch.object(Path, 'read_text', return_value='1.0.0')
+    def test_retry_bumps_before_the_version_pr_without_repeating_sync(self, read, git):
+        host = update.Receiver('orenlion1/agent-tasks', '', 'bot')
+        host.require_main = Mock()
+        host.update = Mock(return_value=[])
+        host.pending_packages = Mock(return_value=['config-manager'])
+        host.api = Mock(return_value=dict(tag_name='1.0.0'))
+        host.remote = Mock(return_value='')
+        steps = []
+        host.deliver = lambda branch, *args: steps.append(branch)
+        host.bump = lambda *args: steps.append(args)
+        host.publish = lambda *args: steps.append('publish')
+        host.run(VERSION, COMMIT, 'release')
+        self.assertEqual(steps, [('1.0.0', '1.0.1'), 'automation/workflow-skills-1.2.3-release', 'publish'])
+        host.pending_packages.return_value = []
+        steps.clear()
+        host.run(VERSION, COMMIT, 'release')
+        self.assertEqual(steps, [])
+
+    @patch.object(update, 'git')
+    @patch.object(Path, 'read_text')
+    def test_only_resume_a_matching_unreleased_bot_merge(self, read, git):
+
+        read.return_value = json.dumps(dict(version=VERSION, commit=COMMIT,
+                                            files={'skills/config-manager/SKILL.md': 1}))
+        host = update.Receiver('orenlion1/agent-tasks', '', 'bot')
+        pr = dict(merged_at='today', merge_commit_sha=COMMIT, base=dict(ref='main'),
+                  user=dict(login='bot'), head=dict(ref='automation/workflow-skills-' + VERSION))
+        host.api = Mock(side_effect=lambda path: dict(tag_name='1.0.0') if path == 'releases/latest' else [pr])
+        git.side_effect = [COMMIT, '.github/workflows/update-workflow-skills.yml', '{"files":{}}']
+        self.assertEqual(host.pending_packages(VERSION, COMMIT), ['config-manager'])
+        git.side_effect = [COMMIT, 'unrelated.md']
+        with self.assertRaises(ValueError):
+            host.pending_packages(VERSION, COMMIT)
+        git.side_effect = ['', COMMIT]
+        self.assertEqual(host.pending_packages(VERSION, COMMIT), [])
+        pr['user']['login'] = 'another'
+        self.assertEqual(host.pending_packages(VERSION, COMMIT), [])

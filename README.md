@@ -276,6 +276,10 @@ an annotated tag, tag CI and a verified GitHub release. Merge-only hosts stop af
 main CI. The jobs use hosted runner time and write branches, PRs and releases.
 
 If a run stops after a write, inspect the linked PR, main, tag and draft before
-retrying. Existing branches and tags are never force-updated. Complete an interrupted
-release under the host's VERSIONING guide. A replay with current content will not
-create another release. Fix failed immutable tags forward.
+retrying. Existing branches and tags are never force-updated. If a bot sync merged and release
+preparation stopped before pushing the version branch, replay the dispatch. The
+receiver verifies the merged PR and permits only receiver wiring changes since
+that merge. It skips published updates and unchanged packages. For other partial
+writes follow the host's VERSIONING guide. Fix failed immutable tags forward.
+Code-owner approvals still apply on repositories that require them. Review and
+approve the exact bot PR during the run for the protected merge to proceed.
