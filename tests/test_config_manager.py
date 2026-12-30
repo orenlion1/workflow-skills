@@ -1262,6 +1262,35 @@ class ProfileStoreTests(unittest.TestCase):
         self.assertFalse(self.store.exists())
         self.assertIn('does not exist', self.fails('remove-env'))
 
+    def test_host_template_stays_inside_repository_unless_explicit(self):
+        outside = self.root.parent / 'external.md'
+        outside.write_bytes(self.template.read_bytes())
+        (self.root / 'escape').symlink_to(self.root.parent, target_is_directory=True)
+        for selected in ('../external.md', 'escape/external.md', str(outside)):
+            with self.subTest(selected=selected):
+                (self.root / 'config-manager.json').write_text(json.dumps({
+                    'schema': 'config-manager-host/v1', 'template': selected}))
+                self.assertIn('inside the repository root', self.fails('setup'))
+                self.assertFalse(self.store.exists())
+                self.assertEqual(self.ok('--template', str(outside), 'schema')['template'],
+                                 '../external.md')
+
+    def test_reader_checks_file_type_and_size_on_the_open_file(self):
+        path = self.root / 'data'
+        path.write_bytes(b'a\r\nb')
+        self.assertEqual(PROFILE_ENV.read_text(path, 'test', 4), 'a\nb')
+        self.assertEqual(PROFILE_ENV.read_text(path, 'test', 4, newline=''), 'a\r\nb')
+        with self.assertRaisesRegex(PROFILE_ENV.ProfileError, 'exceeds'):
+            PROFILE_ENV.read_text(path, 'test', 3)
+        link = self.root / 'link'
+        link.symlink_to(path)
+        with self.assertRaisesRegex(PROFILE_ENV.ProfileError, 'regular non-symlink'):
+            PROFILE_ENV.read_text(link, 'test', 4)
+        fifo = self.root / 'pipe'
+        os.mkfifo(fifo)
+        with self.assertRaisesRegex(PROFILE_ENV.ProfileError, 'regular non-symlink'):
+            PROFILE_ENV.read_text(fifo, 'test', 4)
+
     def test_store_outside_repository_root_is_refused(self):
         outside = self.root.parent / 'outside.env'
         outside.write_text('UNRELATED_TOKEN="keep me"\n', encoding='utf-8')

@@ -110,21 +110,33 @@ def without_examples(line):
     return line[:note.start()].rstrip() if note and line.endswith(')') else line
 
 
+def check_file(info, description, limit):
+    if not stat.S_ISREG(info.st_mode):
+        raise ProfileError(description + ' must be a regular non-symlink file')
+    if info.st_size > limit:
+        raise ProfileError(description + ' exceeds ' + str(limit) + ' bytes')
+
+
 def regular_file(path, description, limit):
-    """Reject symlinks, non-regular files and oversized inputs before reading."""
-    if path.is_symlink() or not stat.S_ISREG(path.stat().st_mode):
-        raise ProfileError(description + ' must be a regular non-symlink file: ' + str(path))
-    if path.stat().st_size > limit:
-        raise ProfileError(description + ' exceeds ' + str(limit) + ' bytes: ' + str(path))
+    check_file(path.lstat(), description, limit)
     return path
 
 
-def read_text(path, description, limit):
-    regular_file(path, description, limit)
+def read_text(path, description, limit, *, newline=None):
+    """Check and read the same descriptor, without following a substituted symlink."""
     try:
-        return path.read_text(encoding='utf-8')
-    except (OSError, UnicodeError) as error:
-        raise ProfileError('cannot read ' + description + ': ' + str(path)) from error
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, 'rb') as stream:
+            check_file(os.fstat(stream.fileno()), description, limit)
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ProfileError(description + ' exceeds ' + str(limit) + ' bytes')
+        text = data.decode('utf-8')
+        return text if newline == '' else text.replace('\r\n', '\n').replace('\r', '\n')
+    except OSError as error:
+        raise ProfileError(description + ' must be a readable regular non-symlink file') from error
+    except UnicodeError as error:
+        raise ProfileError('cannot read ' + description) from error
 
 
 def repository_root(value):
@@ -1716,9 +1728,7 @@ def command_lint(arguments, context):
 def read_store_bytes(path):
     if not os.path.lexists(path):
         return None
-    regular_file(path, 'store', MAX_ENV_BYTES)
-    with path.open(encoding='utf-8', newline='') as stream:
-        return stream.read()
+    return read_text(path, 'store', MAX_ENV_BYTES, newline='')
 
 
 def settings_namespace(group):
@@ -2134,8 +2144,9 @@ def store_write_lock(arguments):
             arguments.command == 'lint' and not arguments.fix):
         yield
         return
-    result = subprocess.run(['git', '-C', arguments.repository_root, 'rev-parse',
-                             '--absolute-git-dir'], capture_output=True, text=True, check=False)
+    result = subprocess.run(['git', 'rev-parse', '--absolute-git-dir'],
+                            cwd=repository_root(arguments.repository_root),
+                            capture_output=True, text=True, check=False)
     if result.returncode != 0:
         if arguments.command in {'setup', 'settings-init', 'settings-update', 'update-env', 'prepare-task',
                                   'settings-set', 'settings-remove', 'migrate-settings'}:
@@ -2258,6 +2269,11 @@ def host_template(root, explicit):
     template = Path(selected)
     if not template.is_absolute():
         template = root / template
+    # A checked-in host file cannot authorize reading paths outside its repository.
+    parent = template.parent.resolve()
+    if not explicit and (not parent.is_relative_to(root) or template.name in ('', '.', '..')):
+        raise ProfileError('configured TASK template must be inside the repository root')
+    template = parent / template.name
     if not os.path.lexists(template):
         raise ProfileError('TASK template does not exist: ' + str(template))
     return template
