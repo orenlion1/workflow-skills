@@ -1277,9 +1277,9 @@ class ProfileStoreTests(unittest.TestCase):
 
     def test_reader_checks_file_type_and_size_on_the_open_file(self):
         path = self.root / 'data'
-        path.write_bytes(b'a\\r\\nb')
-        self.assertEqual(PROFILE_ENV.read_text(path, 'test', 4), 'a\\nb')
-        self.assertEqual(PROFILE_ENV.read_text(path, 'test', 4, newline=''), 'a\\r\\nb')
+        path.write_bytes(b'a\r\nb')
+        self.assertEqual(PROFILE_ENV.read_text(path, 'test', 4), 'a\nb')
+        self.assertEqual(PROFILE_ENV.read_text(path, 'test', 4, newline=''), 'a\r\nb')
         with self.assertRaisesRegex(PROFILE_ENV.ProfileError, 'exceeds'):
             PROFILE_ENV.read_text(path, 'test', 3)
         link = self.root / 'link'
