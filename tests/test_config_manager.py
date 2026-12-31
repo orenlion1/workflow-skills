@@ -27,6 +27,15 @@ PROFILE_ENV = load_helper()
 ENABLED, DISABLED = PROFILE_ENV.ENABLED, PROFILE_ENV.DISABLED
 TOGGLE_ERROR = PROFILE_ENV.TOGGLE_ERROR.lstrip('; ')
 TOGGLES = tuple(PROFILE_ENV.CONTROL_DEFAULTS)
+RETIRED = PROFILE_ENV.HYDRATE_AND_STORE_ON_PUBLISH
+PUBLISH_PAIR = HYDRATE, ARCHIVE = PROFILE_ENV.SUCCESSORS[RETIRED]
+RETIRED_LABEL = 'Hydrate and store on publish'
+PUBLISH_LABELS = ('Hydrate on publish', 'Doc storage archive')
+ARCHIVE_LABEL = PUBLISH_LABELS[1]
+WORKSPACE = 'SETTINGS__DEFAULT__'
+SET_DEFAULT = ('settings-set', '--group', 'default', '--field')
+RETIRED_VALUE = RETIRED + "='disabled'\n"
+RETIRED_LINE = WORKSPACE + RETIRED_VALUE
 
 
 class ProfileSyntaxTests(unittest.TestCase):
@@ -892,12 +901,101 @@ class ProfileStoreTests(unittest.TestCase):
         task.write_text('## Resources\n- Hydrate and store on publish: `disabled`\n')
         self.assertEqual(resolved(), 'disabled')
 
-    def test_toggle_settings_share_one_enabled_disabled_contract(self):
-        with self.template.open('a') as template:
-            template.write('- Hydrate and store on publish: `<enabled or disabled>`\n')
+    def offer(self, *labels):
+        self.template.write_text(TEMPLATE.read_text(encoding='utf-8') + ''.join(
+            '- ' + label + ': `<enabled or disabled>`\n' for label in labels), encoding='utf-8')
+
+    def publish_settings(self):
+        shown = self.ok('settings-show')['settings']
+        return {key: shown[key]['effective'] for key in PUBLISH_PAIR if key in shown}
+
+    def test_publish_steps_default_on_and_change_independently(self):
+        self.offer(*PUBLISH_LABELS)
+        self.ok('ignore', '--settings')
+        self.assertEqual(self.publish_settings(), dict.fromkeys(PUBLISH_PAIR, ENABLED))
+        self.ok(*SET_DEFAULT, f'{ARCHIVE}={DISABLED}')
+        self.assertEqual(self.publish_settings(),
+                         {HYDRATE: ENABLED, ARCHIVE: DISABLED})
+        self.assertIn(TOGGLE_ERROR, self.fails(*SET_DEFAULT, ARCHIVE + '=no'))
+
+    def test_retired_publish_setting_in_settings_sets_both_replacements(self):
+        self.ok('ignore', '--settings')
+        settings = self.root / '.settings'
+        settings.write_text('# keep\n' + RETIRED_LINE + 'PLAIN=1\n')
+        self.offer(*PUBLISH_LABELS)
+        self.assertEqual(self.publish_settings(), dict.fromkeys(PUBLISH_PAIR, DISABLED))
+        self.assertEqual(set(self.ok('settings-show')), {'settings'})
+        # A write replaces the retired line without losing its value for the other step.
+        self.ok(*SET_DEFAULT, f'{ARCHIVE}={ENABLED}')
+        self.assertEqual(self.publish_settings(),
+                         {HYDRATE: DISABLED, ARCHIVE: ENABLED})
+        body = settings.read_text()
+        self.assertNotIn(RETIRED, body)
+        self.assertIn('# keep\n', body)
+        self.assertIn('PLAIN=1\n', body)
+        # An explicit replacement wins, and a host may offer only one step.
+        settings.write_text(RETIRED_LINE + WORKSPACE + ARCHIVE + "='enabled'\n")
+        self.offer(ARCHIVE_LABEL)
+        self.assertEqual(self.publish_settings(), {ARCHIVE: ENABLED})
+        settings.write_text(RETIRED_LINE.replace(DISABLED, 'no'))
+        self.assertIn(TOGGLE_ERROR, self.fails('settings-show'))
+        # Without either replacement the retired line is still reported, never applied.
+        settings.write_text(RETIRED_LINE)
+        self.offer()
+        self.assertIn([RETIRED], self.ok('settings-show').values())
+
+    def test_retired_publish_setting_in_a_task_or_profile_sets_both_replacements(self):
+        self.offer(*PUBLISH_LABELS)
         self.ignore_and_init()
+        self.ok('ignore', '--settings')
+        self.store.write_text("PROFILE__one__REPO='one'\nPROFILE__one__" + RETIRED_VALUE)
+        shown = self.ok('show', '--profile', 'one')
+        self.assertEqual((shown['effective_hydrate_on_publish'], shown['effective_doc_storage_archive']),
+                         (DISABLED, DISABLED))
+        self.assertEqual(shown['unknown_fields'], [])
+        finding = next(item for item in json.loads(self.run_helper('lint').stdout)['findings']
+                       if 'retired-setting' in item.values())
+        self.assertEqual((finding['replacements'], finding['fixable']), (list(PUBLISH_PAIR), False))
+        self.ok('migrate-settings', '--apply')
+        self.assertNotIn(RETIRED, self.store.read_text())
+        self.assertEqual(self.ok('show', '--profile', 'one')['effective_doc_storage_archive'], DISABLED)
+        task = self.root / 'TASK.md'
+        task.write_text('## Resources\n- ' + RETIRED_LABEL + ': `disabled`\n'
+                        '- ' + ARCHIVE_LABEL + ': `enabled`\n')
+        self.store.write_text("PROFILE__one__REPO='one'\n")
+        fields = self.ok('load', '--profile', 'one', '--task', str(task))['fields']
+        self.assertEqual((fields[HYDRATE], fields[ARCHIVE]),
+                         (DISABLED, ENABLED))
+        fields = self.ok('load', '--profile', 'one', '--task', str(task), '--replace')['fields']
+        self.assertEqual((fields[HYDRATE], fields[ARCHIVE]),
+                         (DISABLED, ENABLED))
+
+    def test_prepare_task_reads_a_retired_publish_setting(self):
+        self.offer(*PUBLISH_LABELS)
+        self.ok('ignore', '--settings')
+        (self.root / '.settings').write_text(RETIRED_LINE)
+        task = self.root / 'TASK.md'
+        task.write_text('## Resources\n')
+        result = self.ok('prepare-task', '--task', str(task))
+        self.assertEqual(result['warnings'], [])
+        for label in PUBLISH_LABELS:
+            self.assertIn('- ' + label + ': `disabled`', task.read_text())
+
+    def test_template_cannot_mix_retired_and_replacement_settings(self):
+        self.offer(RETIRED_LABEL, ARCHIVE_LABEL)
+        self.assertIn('remove ' + RETIRED, self.fails('schema'))
+
+    def test_toggle_settings_share_one_enabled_disabled_contract(self):
+        for labels in ((RETIRED_LABEL,), PUBLISH_LABELS):
+            with self.subTest(labels=labels):
+                self.offer(*labels)
+                self.check_toggle_contract({PROFILE_ENV.normalize_label(label) for label in labels})
+
+    def check_toggle_contract(self, publish_toggles):
+        if not self.store.exists():
+            self.ignore_and_init()
         schema = {field['field']: field for field in self.ok('schema')['fields']}
-        for toggle in TOGGLES:
+        for toggle in set(TOGGLES) - {RETIRED, *PUBLISH_PAIR} | publish_toggles:
             self.assertEqual(schema[toggle]['type'], 'enum')
             self.assertEqual(schema[toggle]['enum'], list(PROFILE_ENV.TOGGLE_VALUES))
             self.assertEqual(schema[toggle]['default'], PROFILE_ENV.CONTROL_DEFAULTS[toggle])
