@@ -76,8 +76,8 @@ Python 3.11+, Git and the GitHub CLI signed in; and
 
 A request works once its skill is adopted. Adopting a skill or saving a destination never
 authorizes a query, transfer, publication or release; you do that when you ask. If your task
-template has the `Hydrate and store on publish` setting, publishing also needs Hydrate Task and
-Doc Storage unless you disable it.
+template has the `Hydrate on publish` setting, publishing a task also needs Hydrate Task. With
+`Doc storage archive`, it also needs Doc Storage. Each is on unless you disable it.
 
 ## Configure
 
